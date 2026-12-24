@@ -37,8 +37,9 @@ public static class Ocr
             e = new RapidOcr(); e.InitModels(RapidOcrModelSet.PPOCRv6Small with { DetModelPath = Bundled("det.onnx"), RecModelPath = rec, ClsModelPath = Bundled("line.onnx"), KeysPath = Bundled(code + ".txt") }, Session()); return Engines[code] = e;
         }
     }
-    /// <summary>Loads the models early, when the panda is opened, so the first conversion starts at once.</summary>
-    public static void Warm() => Task.Run(() => { try { Engine("fast"); lock (Gate) Page(); } catch (Exception e) { Log.Write(e); } });
+    /// <summary>Loads the models early, once a picture is chosen, so the first conversion starts at once.</summary>
+    public static void Warm() => new Thread(() => { try { Engine("fast"); lock (Gate) Page(); } catch (Exception e) { Log.Write(e); } }) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
+    public static void Unload() { used = DateTime.MinValue; Rest(); }
     /// <summary>Gives the memory back after one quiet minute.</summary>
     static void Rest() { lock (Gate) { if (active > 0 || Engines.Count == 0 || DateTime.UtcNow - used < TimeSpan.FromSeconds(60)) return; foreach (var e in Engines.Values) e.Dispose(); Engines.Clear(); page?.Dispose(); page = null; } Released?.Invoke(); }
     public static event Action Released;

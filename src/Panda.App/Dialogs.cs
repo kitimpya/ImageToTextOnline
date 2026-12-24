@@ -35,7 +35,7 @@ public static class Dialogs
     /// <summary>Typed text, a web address or QR details, depending on the tool.</summary>
     public static bool Input(ToolDef t, ConvertJob j)
     {
-        Ask a = null; Tap Choose() { var b = Ui.Pill("Choose a file instead", () => { var f = Controller.Browse(t); if (f.Count > 0) { j.Files = f; j.Text = null; a.DialogResult = true; } }); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new(0, 10, 0, 0); return b; }
+        Ask a = null; Tap Choose() { var b = Ui.Pill("Choose a file instead", async () => { var f = await Controller.Browse(t); if (f.Count > 0 && a.IsVisible) { j.Files = f; j.Text = null; a.DialogResult = true; } }); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new(0, 10, 0, 0); return b; }
         if (t.Input == InputKind.FilesOrUrl) { var u = Ui.Field("https://"); a = new Ask(t.Name, Ui.Labeled("Web address", Ui.Frame(u)), "Create PDF", () => { j.Text = u.Text; return u.Text.Trim().Length > 8; }, extra: Choose()) { First = u }; a.Loaded += (_, _) => u.CaretIndex = u.Text.Length; return a.ShowDialog() == true; }
         if (t.Input == InputKind.FilesOrText)
         {

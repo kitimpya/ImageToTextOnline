@@ -17,14 +17,14 @@ public static class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception x) Log.Write(x); };
         if (args.Length > 0 && args[0] == "--unregister") { App.StartsWithWindows = false; App.InExplorerMenu = false; return 0; }
         using var one = new Mutex(true, Id, out bool first); var files = args.Where(a => !a.StartsWith("--")).Select(Path.GetFullPath).ToArray();
-        bool test = args.Length > 0 && args[0] == "--selftest"; if (!first && !test) { Send(files); return 0; }
-        var app = new App(); return test ? app.SelfTest(args.Length > 1 ? args[1] : "selftest") : app.Start(files);
+        bool test = args.Length > 0 && args[0] is "--selftest" or "--speedtest"; if (!first && !test) { Send(files); return 0; }
+        var app = new App(); return test && args[0] == "--speedtest" ? app.SpeedTest(args[1], args.Contains("--before")) : test ? app.SelfTest(args.Length > 1 ? args[1] : "selftest") : app.Start(files);
     }
     static void Send(string[] files) { try { using var p = new NamedPipeClientStream(".", Id, PipeDirection.Out); p.Connect(4000); using var w = new StreamWriter(p); w.Write(files.Length == 0 ? "show" : string.Join("\n", files)); } catch (Exception e) { Log.Write(e); } }
     /// <summary>Receives files from the Explorer menu. Several files arrive one by one, so they are collected for a moment.</summary>
     public static async void Listen(Action<List<string>> got)
     {
-        var all = new List<string>(); var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) }; t.Tick += (_, _) => { t.Stop(); var f = all.ToList(); all.Clear(); got(f); };
+        var all = new List<string>(); var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) }; t.Tick += (_, _) => { t.Stop(); var f = all.ToList(); all.Clear(); got(f); };
         while (true) try { using var p = new NamedPipeServerStream(Id, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly); await p.WaitForConnectionAsync(); using var r = new StreamReader(p); var s = await r.ReadToEndAsync(); if (s != "show") all.AddRange(s.Split('\n', StringSplitOptions.RemoveEmptyEntries)); t.Stop(); t.Start(); } catch (Exception e) { Log.Write(e); await Task.Delay(500); }
     }
 }
@@ -41,7 +41,7 @@ public class App : Application
     {
         Startup += async (_, _) =>
         {
-            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly; new PandaWindow().Show(); Tray.Add(Native.Handle(PandaWindow.Me)); Ocr.Released += () => { Translator.Release(); TrimSoon(); }; TrimSoon(); if (!BindShortcuts()) Log.Write("A shortcut is used by another program"); Program.Listen(OpenFiles); SystemEvents.UserPreferenceChanged += (_, e) => { if (e.Category == UserPreferenceCategory.General) Dispatcher.BeginInvoke(Theme.Apply); };
+            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly; new PandaWindow().Show(); Tray.Add(Native.Handle(PandaWindow.Me)); Ocr.Released += () => { Translator.Release(); RestSoon(); }; Speed.Watch(); Ready.Soon(); if (!BindShortcuts()) Log.Write("A shortcut is used by another program"); Program.Listen(OpenFiles); SystemEvents.UserPreferenceChanged += (_, e) => { if (e.Category == UserPreferenceCategory.General) Dispatcher.BeginInvoke(Theme.Apply); };
             if (files.Length > 0) OpenFiles([.. files]); else if (!Settings.Now.Welcomed) { Settings.Now.Welcomed = true; Settings.Now.Save(); await Task.Delay(700); Toast.Show("Hello! Select a file, then click me to convert it."); }
         };
         return Run();
@@ -55,10 +55,10 @@ public class App : Application
     }
     public static void Quit() { Tray.Remove(); Native.StopWatching(); Current.Shutdown(); }
 
-    static DispatcherTimer trim;
-    /// <summary>A few seconds after work ends, unused memory goes back to Windows.</summary>
-    public static void TrimSoon() => Current?.Dispatcher.BeginInvoke(() => { trim ??= Timer(); trim.Stop(); trim.Start(); });
-    static DispatcherTimer Timer() { var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) }; t.Tick += (_, _) => { t.Stop(); if (PandaWindow.Me.IsOpen) return; GC.Collect(2, GCCollectionMode.Aggressive, true, true); Native.Trim(); }; return t; }
+    public static bool Testing; static DispatcherTimer rest;
+    /// <summary>After a quiet minute, memory that is no longer needed goes back to Windows. What the next click needs stays ready.</summary>
+    public static void RestSoon() => Current?.Dispatcher.BeginInvoke(() => { rest ??= Timer(); rest.Stop(); rest.Start(); });
+    static DispatcherTimer Timer() { var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) }; t.Tick += (_, _) => { if (PandaWindow.Me.IsOpen || Controller.Busy || Current.Windows.OfType<Floating>().Any(w => w.IsVisible)) return; t.Stop(); GC.Collect(2, GCCollectionMode.Aggressive, true, true); }; return t; }
 
     /// <summary>Registers every saved shortcut. False when at least one is already taken.</summary>
     public static bool BindShortcuts()
@@ -73,6 +73,30 @@ public class App : Application
     {
         get { using var k = Registry.CurrentUser.OpenSubKey(MenuKey); return k != null; }
         set { if (!value) { Registry.CurrentUser.DeleteSubKeyTree(MenuKey, false); return; } using var k = Registry.CurrentUser.CreateSubKey(MenuKey); k.SetValue("", "Convert with Panda"); k.SetValue("Icon", Environment.ProcessPath); k.SetValue("MultiSelectModel", "Player"); using var c = k.CreateSubKey("command"); c.SetValue("", $"\"{Environment.ProcessPath}\" \"%1\""); }
+    }
+
+    /// <summary>Times every kind of click. With "before" it copies the old behaviour: nothing prepared and memory emptied between clicks.</summary>
+    public int SpeedTest(string dir, bool before)
+    {
+        Directory.CreateDirectory(dir); dir = Path.GetFullPath(dir); Testing = true; Speed.Watch(); var log = new List<string>(); int bad = 0; DispatcherUnhandledException += (_, e) => { bad++; log.Add("ERROR " + e.Exception); };
+        Startup += async (_, _) =>
+        {
+            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly; Ui.ForceMotion = true; new PandaWindow().Show(); await Task.Delay(1500); long Mb() { using var p = Process.GetCurrentProcess(); return p.PrivateMemorySize64 / 1048576; }
+            var pdf = Path.Combine(dir, "Page.pdf"); var img = Path.Combine(dir, "Page.png"); var csv = Path.Combine(dir, "Prices.csv"); File.WriteAllText(csv, "Item,Price\nHammer,350\nNails,20\n"); foreach (var (id, f) in new[] { ("text-pdf", pdf), ("text-image", img) }) { var r = await Runner.RunAsync(new ConvertJob { Tool = Tools.Get(id), Text = "Invoice number 1042\nThank you for your order.", OutputFolder = dir, Options = { ["name"] = "Page" } }); if (r.Files[0] != f) File.Move(r.Files[0], f, true); }
+            if (!before) { Ready.Go(); await Task.Delay(4000); } async Task Rest() { foreach (var w in Windows.OfType<Floating>().Where(w => w.IsVisible).ToList()) w.Close(); await Task.Delay(700); if (before) { GC.Collect(2, GCCollectionMode.Aggressive, true, true); Native.Trim(); await Task.Delay(300); } }
+            foreach (var round in new[] { "first click", "next click" })
+            {
+                foreach (var id in new[] { "text-pdf", "qr-make", "download", "sign", "pdf-word" })
+                {
+                    await Rest(); var t = Tools.Get(id); int n = Speed.Seen.Count; Controller.SetFiles(id == "sign" ? [pdf] : id == "pdf-word" ? [img] : []); var closer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) }; closer.Tick += (_, _) => { if (Speed.Seen.Count == n) return; closer.Stop(); foreach (var w in Windows.OfType<Ask>().ToList()) w.Close(); }; closer.Start(); Speed.Click(t.Name); Controller.Launch(t); for (int i = 0; i < 100 && Speed.Seen.Count == n; i++) await Task.Delay(50); log.Add(Speed.Seen.Count == n ? $"FAIL {t.Name} never opened" : $"{round}: {t.Name} window {Speed.Seen[^1].Ms:0} ms");
+                }
+                await Rest(); Speed.Click("More Tools"); int m = Speed.Seen.Count; await PandaWindow.Me.Open(false); PandaWindow.Me.ShowMore(); await Task.Delay(1500); log.Add(Speed.Seen.Count == m ? "FAIL More Tools" : $"{round}: More Tools window {Speed.Seen[^1].Ms:0} ms"); PandaWindow.Me.Close_(); await Task.Delay(300);
+                await Rest(); Picker.CloseWhenShown = true; Picker.LastMs = 0; var pick = Controller.Browse(Tools.Get("image-text")); await Task.WhenAny(pick, Task.Delay(15000)); log.Add(Picker.LastMs == 0 ? "NOTE file picker was not seen" : $"{round}: file picker {Picker.LastMs:0} ms"); Picker.CloseWhenShown = false;
+                foreach (var (id, f) in new[] { ("image-text", img), ("pdf-word", pdf), ("csv-excel", csv), ("word-pdf", null) }) { if (f == null) continue; await Rest(); var s = Stopwatch.StartNew(); await Runner.RunAsync(new ConvertJob { Tool = Tools.Get(id), Files = [f], OutputFolder = dir }); log.Add($"{round}: {Tools.Get(id).Name} finished in {s.ElapsedMilliseconds} ms"); }
+            }
+            await Rest(); Ocr.Unload(); GC.Collect(2, GCCollectionMode.Aggressive, true, true); await Task.Delay(500); log.Add($"memory at rest {Mb()} MB"); File.WriteAllLines(Path.Combine(dir, "speed.txt"), log); Shutdown(bad + log.Count(l => l.StartsWith("FAIL")));
+        };
+        return Run();
     }
 
     /// <summary>Opens every window, saves pictures of them and checks that conversions work. Used by the build on GitHub.</summary>

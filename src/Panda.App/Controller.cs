@@ -8,8 +8,10 @@ namespace Panda.App;
 /// <summary>Connects the circle, panel, shortcuts and Explorer menu to the one conversion runner.</summary>
 public static class Controller
 {
-    public static List<string> Files = []; public static MoreToolsWindow More; static ResultWindow result; static CancellationTokenSource cancel; static bool busy;
-    public static void SetFiles(IEnumerable<string> f) { Files = [.. f.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase)]; More?.FilesChanged(); }
+    public static List<string> Files = []; public static MoreToolsWindow More; static ResultWindow result; static CancellationTokenSource cancel; static bool busy; public static bool Busy => busy || Picker.Busy;
+    /// <summary>The files Explorer is still telling us about. A quick click on a tool waits for them.</summary>
+    public static Task<List<string>> Pending;
+    public static void SetFiles(IEnumerable<string> f) { Pending = null; Files = [.. f.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase)]; More?.FilesChanged(); if (Files.Any(Tools.Get("image-text").Accepts)) Ocr.Warm(); }
     public static List<string> Dropped(IDataObject d) { if (d.GetData(DataFormats.FileDrop) is not string[] a) return []; var f = a.Where(File.Exists).ToList(); if (f.Count < a.Length) Toast.Show("Folders are skipped. Please choose the files inside them."); return f; }
 
     public static void OpenMore() { result?.Dismiss(); result = null; var m = new MoreToolsWindow(); More = m; m.Closed += (_, _) => { if (More == m) { More = null; PandaWindow.Me.Glow(false); } }; PandaWindow.Me.ReleaseEscape(); More.Beside(154, 560); More.Activate(); }
@@ -19,18 +21,19 @@ public static class Controller
         var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) }; t.Tick += async (_, _) => { t.Stop(); var f = await ShellSelection.GetAsync(); if (f.Count > 0 && More is { Pinned: true }) SetFiles(f); }; t.Start();
     }
 
-    static string Filter(ToolDef t) => t == null ? "All supported files|" + string.Join(";", Tools.All.SelectMany(x => x.Extensions).Distinct().Select(e => "*" + e)) : $"{t.Name} files|" + string.Join(";", t.Extensions.Select(e => "*" + e));
-    public static List<string> Browse(ToolDef t)
+    public static Task<List<string>> Browse(ToolDef t)
     {
-        var d = new OpenFileDialog { Multiselect = true, Title = t == null ? "Choose files" : $"Choose files for {t.Name}", Filter = Filter(t) }; return d.ShowDialog(More) == true ? [.. d.FileNames] : [];
+        if (t != null && (t.Categories.Contains("OCR and Text") || t.Id == "bank") && t.Accepts("a.jpg")) Ocr.Warm();   // loads while the person is choosing
+        Window owner = Application.Current.Windows.OfType<Floating>().LastOrDefault(w => w.IsVisible && w.IsActive) ?? (Window)(More is { IsVisible: true } ? More : null) ?? PandaWindow.Me;
+        return Picker.Open(t == null ? "Choose files" : $"Choose files for {t.Name}", t == null ? "All supported files" : t.Name + " files", t?.Extensions ?? Tools.All.SelectMany(x => x.Extensions).Distinct(), Native.Handle(owner));
     }
 
     public static async void Launch(ToolDef t, List<string> files = null)
     {
-        if (busy) { Toast.Show("Please wait for the current conversion to finish."); return; }
+        if (Picker.Busy) return; if (busy) { Toast.Show("Please wait for the current conversion to finish."); return; } Speed.Click(t.Name);
         try
         {
-            var use = files ?? Files; var job = new ConvertJob { Tool = t };
+            if (files == null && Pending is { } wait && t.Input is not (InputKind.QrForm or InputKind.OnlineSearch)) { Pending = null; SetFiles(await wait); } var use = files ?? Files; var job = new ConvertJob { Tool = t };
             if (t.Input == InputKind.OnlineSearch) { PandaWindow.Me.Close_(); ImageSearchWindow.Open(); return; }
             if (t.Input == InputKind.QrForm) use = [];
             else if (use.Count > 0 && !use.All(t.Accepts)) { CloseMoreUnlessPinned(); Show().Message(t, "This tool needs a different file", $"{t.Name} works with {t.FormatsText} files.", () => Pick(t)); return; }
@@ -46,7 +49,7 @@ public static class Controller
         }
         catch (Exception e) { busy = false; Log.Write(e); PandaWindow.Me.Working(false); Show().Failed(t, Runner.Explain(e), () => Launch(t, files)); }
     }
-    static void Pick(ToolDef t) { var f = Browse(t); if (f.Count == 0) return; SetFiles(f); Launch(t, f); }
+    static async void Pick(ToolDef t) { var f = await Browse(t); if (f.Count == 0) return; SetFiles(f); Launch(t, f); }
     static void CloseMoreUnlessPinned() { if (More is { Pinned: true }) return; PandaWindow.Me.Close_(); }
     static ResultWindow Show() { if (result is not { IsVisible: true }) { result = new ResultWindow(); var r = result; r.Closed += (_, _) => { if (result == r) result = null; }; } return result; }
 

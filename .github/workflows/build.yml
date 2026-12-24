@@ -24,6 +24,11 @@ jobs:
           $p = Start-Process dist\ImageToTextPanda.exe -ArgumentList '--selftest','selftest' -PassThru -Wait
           Get-Content selftest\selftest.txt
           exit $p.ExitCode
+      - name: Time every click, the old way and the new way
+        shell: pwsh
+        run: |
+          foreach ($m in 'before', 'after') { $a = @('--speedtest', "selftest\speed-$m"); if ($m -eq 'before') { $a += '--before' }; $p = Start-Process dist\ImageToTextPanda.exe -ArgumentList $a -PassThru; if (-not $p.WaitForExit(240000)) { $p.Kill(); "$m did not finish" }; "== $m"; Get-Content "selftest\speed-$m\speed.txt"; $last = $p.ExitCode }
+          exit $last
       - name: Make the Microsoft Store package
         shell: pwsh
         run: ./store/build-msix.ps1 -Test

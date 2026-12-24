@@ -23,13 +23,13 @@ public static class ShellSelection
         [PreserveSig] int Items(uint flags, ref Guid riid, [MarshalAs(UnmanagedType.IUnknown)] out object o);
     }
     [ComImport, Guid("B63EA76D-1F85-456F-A19C-48159EFA858B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IShellItemArray
+    internal interface IShellItemArray
     {
         [PreserveSig] int BindToHandler(IntPtr a, ref Guid b, ref Guid c, out IntPtr d); [PreserveSig] int GetPropertyStore(int a, ref Guid b, out IntPtr c); [PreserveSig] int GetPropertyDescriptionList(IntPtr a, ref Guid b, out IntPtr c); [PreserveSig] int GetAttributes(int a, uint b, out uint c);
         [PreserveSig] int GetCount(out uint n); [PreserveSig] int GetItemAt(uint i, out IShellItem item);
     }
     [ComImport, Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IShellItem { [PreserveSig] int BindToHandler(IntPtr a, ref Guid b, ref Guid c, out IntPtr d); [PreserveSig] int GetParent(out IShellItem p); [PreserveSig] int GetDisplayName(uint kind, out IntPtr name); }
+    internal interface IShellItem { [PreserveSig] int BindToHandler(IntPtr a, ref Guid b, ref Guid c, out IntPtr d); [PreserveSig] int GetParent(out IShellItem p); [PreserveSig] int GetDisplayName(uint kind, out IntPtr name); }
     [ComImport, Guid("85CB6900-4D95-11CF-960C-0080C7F4EE85"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
     interface IShellWindows
     {
@@ -85,7 +85,11 @@ public static class ShellSelection
     static List<string> Selected(IShellBrowser b)
     {
         var r = new List<string>(); if (b.QueryActiveShellView(out var v) != 0 || v is not IFolderView fv) return r; var iid = typeof(IShellItemArray).GUID;
-        if (fv.Items(1, ref iid, out var o) != 0 || o is not IShellItemArray a || a.GetCount(out var n) != 0) return r;
+        return fv.Items(1, ref iid, out var o) != 0 || o is not IShellItemArray a ? r : Paths(a);
+    }
+    internal static List<string> Paths(IShellItemArray a)
+    {
+        var r = new List<string>(); if (a.GetCount(out var n) != 0) return r;
         for (uint i = 0; i < Math.Min(n, 1000); i++)
         {
             if (a.GetItemAt(i, out var it) != 0 || it.GetDisplayName(0x80058000, out var p) != 0) continue; var s = Marshal.PtrToStringUni(p); Marshal.FreeCoTaskMem(p); if (File.Exists(s)) r.Add(s);

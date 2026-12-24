@@ -127,7 +127,7 @@ public class Floating : Window
     {
         Title = title; WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; ShowInTaskbar = false; Topmost = true; ResizeMode = ResizeMode.NoResize; Width = width + Edge * 2; FontFamily = Ui.Font; FontSize = 13; UseLayoutRounding = true; WindowStartupLocation = WindowStartupLocation.Manual; TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
         Panel = new Border { CornerRadius = new(20), BorderThickness = new(1), Margin = new(Edge), RenderTransform = slide, Opacity = 0 }.Bg("Bg"); Panel.Bd("Border");
-        var back = new Border { CornerRadius = new(20), Margin = new(Edge), Effect = Ui.Shadow(), Opacity = 0 }.Bg("Bg"); back.SetBinding(OpacityProperty, new System.Windows.Data.Binding("Opacity") { Source = Panel }); back.RenderTransform = slide; Content = new Grid { Children = { back, Panel } };  // shadow on its own layer keeps text sharp
+        var back = new Grid { Opacity = 0, CacheMode = new BitmapCache(), Children = { new Border { CornerRadius = new(20), Margin = new(Edge), Effect = Ui.Shadow() }.Bg("Bg") } }; back.SetBinding(OpacityProperty, new System.Windows.Data.Binding("Opacity") { Source = Panel }); back.RenderTransform = slide; Content = new Grid { Children = { back, Panel } };  // the shadow is drawn once on its own layer, which keeps text sharp and movement smooth
         SourceInitialized += (_, _) => Native.ToolWindow(this, false);
     }
     protected UIElement Header(string title, Action close, UIElement icon = null, UIElement extra = null)
@@ -135,14 +135,14 @@ public class Floating : Window
         var right = Ui.Row(); if (extra != null) right.Children.Add(extra); right.Children.Add(Ui.IconButton(I.Close, "Close", close, 12)); var t = Ui.Text(title, 18, "Text", true); var h = new Border { Padding = new(18, 9, 12, 9), CornerRadius = new(19, 19, 0, 0), BorderThickness = new(0, 0, 0, 1), Child = Ui.Dock(icon, icon == null ? t : t.At(12), right) }.Bg("Head"); h.Bd("Border");
         h.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) try { DragMove(); } catch (InvalidOperationException) { } }; return h;
     }
-    public void Appear(int ms = 200, double from = 14) { Ui.Anim(Panel, OpacityProperty, 1, ms, 0); Ui.Anim(slide, TranslateTransform.XProperty, 0, ms, from); }
-    public void Dismiss(Action then = null) { if (closing) return; closing = true; IsHitTestVisible = false; Ui.Anim(Panel, OpacityProperty, 0, 150, null, () => { Close(); then?.Invoke(); }); }
+    public void Appear(int ms = 110, double from = 14) { Ui.Anim(Panel, OpacityProperty, 1, ms, 0); Ui.Anim(slide, TranslateTransform.XProperty, 0, ms, from); }
+    public void Dismiss(Action then = null) { if (closing) return; closing = true; IsHitTestVisible = false; Ui.Anim(Panel, OpacityProperty, 0, 80, null, () => { Close(); then?.Invoke(); }); }
     /// <summary>Places the window beside the panda on the panda's own monitor.</summary>
     public void Beside(double radius, double height = 0)
     {
-        var (cx, cy) = PandaWindow.Me.Centre; var (wk, k) = Native.Monitor(cx, cy); MaxHeight = Math.Max(300, (wk.Bottom - wk.Top) / k + Edge * 2 - 8); if (height > 0) Height = Math.Min(height + Edge * 2, MaxHeight);
+        if (Ready.Quiet) return; var (cx, cy) = PandaWindow.Me.Centre; var (wk, k) = Native.Monitor(cx, cy); MaxHeight = Math.Max(300, (wk.Bottom - wk.Top) / k + Edge * 2 - 8); if (height > 0) Height = Math.Min(height + Edge * 2, MaxHeight);
         void Put() { double h = (height > 0 ? Height : ActualHeight) * k, w = Width * k, e = Edge * k; var (x, y) = Place.Beside(wk.Left, wk.Top, wk.Right, wk.Bottom, cx, cy, radius * k, w - 2 * e, h - 2 * e); Native.MoveTo(this, x - e, y - e); }
-        Native.Handle(this); Put(); if (!IsVisible) Show(); UpdateLayout(); Put(); if (Panel.Opacity < .5) Appear(200, Place.Beside(wk.Left, wk.Top, wk.Right, wk.Bottom, cx, cy, radius * k, (Width - 2 * Edge) * k, 100).X > cx ? -14 : 14);
+        Native.Handle(this); Put(); if (!IsVisible) Show(); UpdateLayout(); Put(); if (Panel.Opacity < .5) Appear(110, Place.Beside(wk.Left, wk.Top, wk.Right, wk.Bottom, cx, cy, radius * k, (Width - 2 * Edge) * k, 100).X > cx ? -14 : 14);
     }
 }
 

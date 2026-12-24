@@ -11,7 +11,7 @@ namespace Panda.App;
 public class ImageSearchWindow : Floating
 {
     static ImageSearchWindow open; readonly TextBox box = Ui.Field(); readonly UniformGrid grid = new() { Columns = 3, VerticalAlignment = VerticalAlignment.Top }; readonly TextBlock status = Ui.Text("Type what you want to see, such as \"Nairobi skyline\" or \"red rose\".", 13, "Sub", false, true); readonly Tap more; CancellationTokenSource cancel; string query; int page;
-    public static void Open(string start = null) { if (open == null) { open = new(); var o = open; o.Closed += (_, _) => { if (open == o) open = null; o.cancel?.Cancel(); App.TrimSoon(); }; o.Beside(Settings.Now.Size / 2 + 8, 580); } open.Activate(); open.box.Focus(); if (start != null) { open.box.Text = start; open.Go(true); } }
+    public static void Open(string start = null) { if (open == null) { open = new(); var o = open; o.Closed += (_, _) => { if (open == o) open = null; o.cancel?.Cancel(); App.RestSoon(); }; o.Beside(Settings.Now.Size / 2 + 8, 580); } open.Activate(); open.box.Focus(); if (start != null) { open.box.Text = start; open.Go(true); } }
     ImageSearchWindow() : base(520, "Download Image")
     {
         var head = Header("Download Image", () => Dismiss(), Icons.Of(Tools.Get("download"), 24)); var hint = Ui.Text("Search for a picture…", 13.5, "Sub").At(3); hint.IsHitTestVisible = false; box.TextChanged += (_, _) => hint.Visibility = box.Text == "" ? Visibility.Visible : Visibility.Collapsed; System.Windows.Automation.AutomationProperties.SetName(box, "Search for a picture");

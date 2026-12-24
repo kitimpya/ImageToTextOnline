@@ -46,7 +46,7 @@ public class PandaWindow : Window
 
     // ---------- click and drag ----------
     Native.POINT start; (double X, double Y) from; bool down, dragged; Task<List<string>> picked;
-    void Down(object s, MouseButtonEventArgs e) { Native.GetCursorPos(out start); from = Centre; down = true; dragged = false; picked = IsOpen ? null : ShellSelection.GetAsync(); if (!IsOpen) Ocr.Warm(); hub.CaptureMouse(); e.Handled = true; }
+    void Down(object s, MouseButtonEventArgs e) { Native.GetCursorPos(out start); from = Centre; down = true; dragged = false; picked = IsOpen ? null : ShellSelection.GetAsync(); hub.CaptureMouse(); e.Handled = true; }
     void Move(object s, MouseEventArgs e)
     {
         if (!down) return; Native.GetCursorPos(out var p); double dx = p.X - start.X, dy = p.Y - start.Y; if (!dragged && dx * dx + dy * dy < 49) return; if (!dragged) { dragged = true; Controller.CloseMore(); }
@@ -66,14 +66,14 @@ public class PandaWindow : Window
         if (hiddenByUser) SetHidden(false);
         if (!IsOpen)
         {
-            IsOpen = true; home = Centre; Snap(true); if (home == Centre) home = null; Refresh(); wheel.Visibility = Visibility.Visible; Ui.Anim(wheel, OpacityProperty, 1, 180, 0); foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) Ui.Anim(wheelScale, p, 1, 200, .7); Ui.Scale(hub, 1, 200); Native.WatchClicks(Outside); WatchEscape();
+            IsOpen = true; home = Centre; Snap(true); if (home == Centre) home = null; Refresh(); wheel.Visibility = Visibility.Visible; Ui.Anim(wheel, OpacityProperty, 1, 110, 0); foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) Ui.Anim(wheelScale, p, 1, 130, .8); Ui.Scale(hub, 1, 130); Native.WatchClicks(Outside); WatchEscape();
         }
-        if (detect) Controller.SetFiles(await (selection ?? ShellSelection.GetAsync()));
+        if (!detect) return; var p2 = Controller.Pending = selection ?? ShellSelection.GetAsync(); var got = await p2; if (Controller.Pending == p2) Controller.SetFiles(got);
     }
     void Outside() { if (Controller.More is { Pinned: true }) { Controller.RefreshSelectionSoon(); return; } Close_(); }
     public void Close_()
     {
-        Controller.CloseMore(); if (!IsOpen) return; IsOpen = false; Native.StopWatching(); HotKeys.Remove(escKey); escKey = 0; Glow(false); Ui.Anim(wheel, OpacityProperty, 0, 140, null, () => { if (!IsOpen) { wheel.Visibility = Visibility.Collapsed; App.TrimSoon(); } }); foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) Ui.Anim(wheelScale, p, .75, 150); Ui.Scale(hub, Idle, 160);
+        Controller.CloseMore(); if (!IsOpen) return; IsOpen = false; Native.StopWatching(); HotKeys.Remove(escKey); escKey = 0; Glow(false); Ui.Anim(wheel, OpacityProperty, 0, 90, null, () => { if (!IsOpen) { wheel.Visibility = Visibility.Collapsed; App.RestSoon(); } }); foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) Ui.Anim(wheelScale, p, .75, 150); Ui.Scale(hub, Idle, 160);
         if (home is { } h) { Centre = h; home = null; Dispatcher.BeginInvoke(() => { if (!IsOpen) Snap(false); }, DispatcherPriority.Background); }
     }
     public void WatchEscape() { if (IsOpen && escKey == 0) escKey = HotKeys.Add("Escape", Close_); }
