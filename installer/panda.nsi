@@ -51,7 +51,7 @@ Section "${APP} (required)"
   Sleep 600
   RMDir /r "$INSTDIR"
   SetOutPath "$INSTDIR"
-  File /r "${DIST}/*.*"
+  File /r "${DIST}\*.*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${EXE}"
   WriteRegStr HKCU "${UN}" "DisplayName" "${APP}"
