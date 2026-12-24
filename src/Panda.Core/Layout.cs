@@ -10,7 +10,7 @@ public class Cell { public string Text = ""; public float Conf = 100; public int
 public class TextRun { public string Text, Font, Color; public bool Bold, Italic; public double Size; }
 public abstract class Block { public double Y; }
 public enum Align { Left, Center, Right }
-public class Para : Block { public string Text; public int Heading; public bool Bold; public List<TextRun> Runs = []; public Align Align; public double Indent, Before; }
+public class Para : Block { public List<string> Lines = []; public string Text; public int Heading; public bool Bold; public List<TextRun> Runs = []; public Align Align; public double Indent, Before; }
 public class Table : Block { public List<Cell[]> Rows = []; public double[] Widths; public bool Ruled; }
 public class Picture : Block { public byte[] Data; public double W, H; }
 public class PageBreak : Block;
@@ -58,11 +58,13 @@ public static class Layout
         return lines.OrderBy(l => l.Y).ToList();
     }
 
-    public static string PlainText(PageWords page)
+    /// <summary>Text from a picture keeps its line breaks, because people compare it with the picture.</summary>
+    public static string PlainText(PageWords page) => PlainText(page, page.Ocr);
+    public static string PlainText(PageWords page, bool keepLines)
     {
         var sb = new System.Text.StringBuilder();
         foreach (var b in Blocks(page))
-            if (b is Para p) sb.AppendLine(p.Text).AppendLine();
+            if (b is Para p) sb.AppendLine(keepLines && p.Lines.Count > 0 ? string.Join(Environment.NewLine, p.Lines) : p.Text).AppendLine();
             else if (b is Table t) { foreach (var r in t.Rows) sb.AppendLine(string.Join("\t", r.Select(c => c.Text)).TrimEnd()); sb.AppendLine(); }
         return sb.ToString().TrimEnd();
     }
@@ -215,6 +217,7 @@ public static class Layout
                 && !Bullet.IsMatch(l.Text) && (h > 0 || prev.R > left + (right - left) * 0.72 || al == Align.Center && cur.Align == al && page is { Ocr: false }) && al == cur.Align && (l.Words[0].Bold == prev.Words[^1].Bold || prev.R > left + (right - left) * .9);
             if (join) cur.Text = cur.Text.EndsWith('-') && char.IsLower(l.Text[0]) ? cur.Text[..^1] + l.Text : cur.Text + " " + l.Text;
             else outp.Add(cur = new Para { Text = l.Text, Heading = h, Bold = l.Words.All(w => w.Bold), Y = l.Y, Align = al, Indent = al == Align.Left && l.X - pl > body * 1.2 ? l.X - pl : 0, Before = prev == null ? 0 : Math.Clamp(l.Y - prev.B - body * .35, 0, 60) });
+            cur.Lines.Add(l.Text);
             if (join) { cur.Bold &= l.Words.All(w => w.Bold); if (cur.Runs.Count > 0) { var last = cur.Runs[^1]; last.Text = last.Text.EndsWith('-') && char.IsLower(l.Text[0]) ? last.Text[..^1] : last.Text + " "; } }
             if (page is not { Ocr: true }) for (int i = 0; i < l.Words.Count; i++)
                 {

@@ -24,7 +24,7 @@ async Task T(string id, string[] files, Action<ConvertResult> check, Action<Conv
 }
 async Task Fails<E>(string label, Func<Task> a) where E : Exception { try { await a(); bad++; Console.WriteLine("FAIL " + label + ": no error"); } catch (E) { ok++; Console.WriteLine("PASS " + label); } catch (Exception e) { bad++; Console.WriteLine($"FAIL {label}: {e.GetType().Name} {e.Message}"); } }
 
-await T("image-text", ["note.jpg"], r => Is(r.Text.Contains("The delivery arrives on Monday morning at nine.") && r.Text.StartsWith("Meeting Notes") && File.ReadAllText(r.Files[0]) == r.Text, r.Text));
+await T("image-text", ["note.jpg"], r => Is(r.Text.Contains("The delivery arrives on Monday morning at nine.") && r.Text.StartsWith("Meeting Notes") && r.Text.Contains("at nine." + Environment.NewLine + "Please bring") && File.ReadAllText(r.Files[0]) == r.Text, r.Text));
 await T("jpg-word", ["note.jpg"], r => { var t = Docx(r.Files[0]); Is(t.Contains("signed contract"), t); });
 await T("pdf-text", ["report.pdf"], r => Is(r.Text.Contains("Annual Report") && r.Text.Contains("Drill bits\t12\t85.50\t1,026.00") && r.Text.Contains("Second page"), r.Text));
 await T("pdf-text", ["scan.pdf"], r => Is(r.Text.Contains("signed contract") && r.Notes.Count > 0, r.Text), label: "PDF to Text (scanned)");

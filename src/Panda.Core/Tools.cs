@@ -280,7 +280,7 @@ public static class Tools
     static void Translate(ConvertJob j, string f, ConvertResult r)
     {
         string from = j.Opt("from", "en"), to = j.Opt("to", "sw"); j.OcrLanguages = from is "ar" or "ru" or "hi" ? from : "auto"; var p = Ocr.Read(f, j); Need(p);
-        var src = Layout.PlainText(p).Split("\n\n", StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x != "").ToList(); var dst = Translator.Translate(src, from, to, j); var o = Paths.Output(j, f, ".docx", " - " + Translator.Name(to));
+        var src = Layout.PlainText(p, false).Replace("\r", "").Split("\n\n", StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x != "").ToList(); var dst = Translator.Translate(src, from, to, j); var o = Paths.Output(j, f, ".docx", " - " + Translator.Name(to));
         var t = new Table { Rows = [[new Cell { Text = Translator.Name(from) }, new Cell { Text = Translator.Name(to) }]] }; for (int i = 0; i < src.Count; i++) t.Rows.Add([new Cell { Text = src[i] }, new Cell { Text = dst[i] }]);
         DocxWriter.Write(o, [t]); r.Files.Add(o); var x = string.Join("\n\n", dst); r.Text = x; Note(r, "This is a machine translation. Ask a person to check anything important.");
     }

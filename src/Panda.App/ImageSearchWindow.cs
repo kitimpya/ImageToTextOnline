@@ -30,15 +30,16 @@ public class ImageSearchWindow : Floating
         catch (OperationCanceledException) { }
         catch (Exception e) { if (!c.IsCancellationRequested) status.Text = Runner.Explain(e); }
     }
-    static readonly SemaphoreSlim Lanes = new(6);
+    static BitmapImage Decode(byte[] d) { var x = new BitmapImage(); x.BeginInit(); x.CacheOption = BitmapCacheOption.OnLoad; x.DecodePixelWidth = 260; x.StreamSource = new MemoryStream(d); x.EndInit(); x.Freeze(); return x; }
+    static readonly SemaphoreSlim Lanes = new(4);
     Tap Card(OnlineImage i, CancellationToken ct)
     {
         var pic = new Border { Height = 104, CornerRadius = new(9) }.Bg("Grey"); var size = Ui.Text(i.SizeText, 11.5, "Sub"); size.HorizontalAlignment = HorizontalAlignment.Center; var t = new Tap(Ui.Col(pic, size.At(0, 4)), $"Download {i.Title}, {i.SizeText}", () => { Dismiss(() => _ = Controller.Run(new ConvertJob { Tool = Tools.Get("download"), Extra = i })); }, null, "Hover", 11, new(5), $"{i.Title}\n{i.License}  •  {i.Source}\nClick to save") { Margin = new(2), Zoom = pic };
         Load(); return t;
         async void Load()
         {
-            try { await Lanes.WaitAsync(ct); try { var d = await ImageSearch.Thumb(i.Thumb, ct); var b = await Task.Run(() => { var x = new BitmapImage(); x.BeginInit(); x.CacheOption = BitmapCacheOption.OnLoad; x.DecodePixelWidth = 260; x.StreamSource = new MemoryStream(d); x.EndInit(); x.Freeze(); return x; }, ct); pic.Background = new ImageBrush(b) { Stretch = Stretch.UniformToFill }; Ui.Anim(pic, OpacityProperty, 1, 180, 0); } finally { Lanes.Release(); } }
-            catch (OperationCanceledException) { } catch (Exception) { t.Visibility = Visibility.Collapsed; }
+            try { await Lanes.WaitAsync(ct); try { var d = await ImageSearch.Thumb(i.Thumb, ct); var b = await Task.Run(() => { try { return Decode(d); } catch (Exception e) when (e is NotSupportedException or IOException or System.Runtime.InteropServices.COMException) { using var m = new ImageMagick.MagickImage(d); m.Thumbnail(260, 260); return Decode(m.ToByteArray(ImageMagick.MagickFormat.Jpeg)); } }, ct); pic.Background = new ImageBrush(b) { Stretch = Stretch.UniformToFill }; Ui.Anim(pic, OpacityProperty, 1, 180, 0); } finally { Lanes.Release(); } }
+            catch (OperationCanceledException) { } catch (Exception e) { Log.Write("Preview: " + e.Message); var n = Ui.Text(i.Title, 11.5, "Sub", false, true); n.Margin = new(6); n.TextAlignment = TextAlignment.Center; pic.Child = n; }
         }
     }
 }

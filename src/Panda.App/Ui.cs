@@ -52,7 +52,7 @@ public class Tap : Button
 public static class Ui
 {
     public static readonly FontFamily Font = new(new Uri("pack://application:,,,/"), "./Assets/#Urbanist, Segoe UI");
-    public static bool Motion => SystemParameters.ClientAreaAnimation;
+    public static bool ForceMotion; public static bool Motion => ForceMotion || SystemParameters.ClientAreaAnimation;
     public static void Bd(this Border b, string key) => b.SetResourceReference(Border.BorderBrushProperty, key);
     public static Border Bg(this Border b, string key) { b.SetResourceReference(Border.BackgroundProperty, key); return b; }
     public static TextBlock Text(string s, double size = 13, string color = "Text", bool bold = false, bool wrap = false)

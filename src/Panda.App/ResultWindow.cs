@@ -13,7 +13,7 @@ namespace Panda.App;
 public class ResultWindow : Floating
 {
     readonly ScaleTransform bar = new(0.02, 1); TextBlock status;
-    public ResultWindow() : base(400, "Conversion") { SizeToContent = SizeToContent.Height; PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && closable) { e.Handled = true; Dismiss(); } }; }
+    public ResultWindow() : base(436, "Conversion") { SizeToContent = SizeToContent.Height; PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && closable) { e.Handled = true; Dismiss(); } }; }
     bool closable = true;
     void Set(string title, UIElement body, Action close, bool activate) { Panel.Child = Ui.Col(Header(title, close, Icons.Of("grid", Tools.Purple, 20)), new Border { Padding = new(18, 14, 18, 12), Child = body }); ShowActivated = activate; double r = PandaWindow.Me.IsOpen ? 154 : Settings.Now.Size / 2 + 6; Beside(r); if (activate) Activate(); }
 
