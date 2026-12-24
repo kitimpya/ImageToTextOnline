@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3" xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5" xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap uap3 uap5 desktop rescap">
+  <Identity Name="@NAME@" Publisher="@PUBLISHER@" Version="@VERSION@" ProcessorArchitecture="x64"/>
+  <Properties><DisplayName>ImageToText Panda</DisplayName><PublisherDisplayName>@DISPLAY@</PublisherDisplayName><Description>A friendly panda on your desktop that converts, signs and translates your files.</Description><Logo>Images\StoreLogo.png</Logo></Properties>
+  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
+  <Resources><Resource Language="en-us"/></Resources>
+  <Applications>
+    <Application Id="Panda" Executable="ImageToTextPanda.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="ImageToText Panda" Description="Converts, signs and translates your files in one click." BackgroundColor="transparent" Square150x150Logo="Images\Square150x150Logo.png" Square44x44Logo="Images\Square44x44Logo.png"><uap:DefaultTile Wide310x150Logo="Images\Wide310x150Logo.png" Square71x71Logo="Images\Square71x71Logo.png" Square310x310Logo="Images\Square310x310Logo.png" ShortName="ImageToText Panda"/></uap:VisualElements>
+      <Extensions>
+        <desktop:Extension Category="windows.startupTask" Executable="ImageToTextPanda.exe" EntryPoint="Windows.FullTrustApplication"><desktop:StartupTask TaskId="PandaStartup" Enabled="false" DisplayName="ImageToText Panda"/></desktop:Extension>
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="ImageToTextPanda.exe" EntryPoint="Windows.FullTrustApplication"><uap5:AppExecutionAlias><uap5:ExecutionAlias Alias="imagetotextpanda.exe"/></uap5:AppExecutionAlias></uap5:Extension>
+        <uap3:Extension Category="windows.fileTypeAssociation"><uap3:FileTypeAssociation Name="panda" MultiSelectModel="Player" Parameters="&quot;%1&quot;"><uap:SupportedFileTypes>@TYPES@</uap:SupportedFileTypes></uap3:FileTypeAssociation></uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities><Capability Name="internetClient"/><rescap:Capability Name="runFullTrust"/></Capabilities>
+</Package>

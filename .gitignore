@@ -4,3 +4,8 @@ dist/
 assets/vc/
 selftest/
 installer/PandaSetup.exe
+store/package/
+store/*.msix
+store/test.cer
+store/certification.xml
+selftest-store/

@@ -30,6 +30,9 @@ public static class Native
     [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int s);
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetCurrentPackageFullName(ref int n, System.Text.StringBuilder s);
+    /// <summary>True for the Microsoft Store version, where Windows itself looks after startup, file types and updates.</summary>
+    public static readonly bool Store = IsStore(); static bool IsStore() { int n = 0; return GetCurrentPackageFullName(ref n, null) != 15700; }
     [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr p, IntPtr min, IntPtr max);
     public static void Trim() => SetProcessWorkingSetSize(new IntPtr(-1), new IntPtr(-1), new IntPtr(-1));
 

@@ -51,7 +51,7 @@ public class App : Application
     public static void ShowTrayMenu()
     {
         PandaWindow.Me.Close_(); bool hidden = PandaWindow.Me.HiddenByUser;
-        Tray.Menu(Native.Handle(PandaWindow.Me), [("Open", false, () => _ = PandaWindow.Me.Open(true)), ("History", false, Dialogs.ShowHistory), ("Settings", false, Dialogs.ShowSettings), ("-", false, null), (hidden ? "Show panda" : "Hide panda", false, () => PandaWindow.Me.SetHidden(!hidden)), ("Start with Windows", StartsWithWindows, () => StartsWithWindows = !StartsWithWindows), ("-", false, null), ("Close the app", false, Quit)]);
+        Tray.Menu(Native.Handle(PandaWindow.Me), [("Open", false, () => _ = PandaWindow.Me.Open(true)), ("History", false, Dialogs.ShowHistory), ("Settings", false, Dialogs.ShowSettings), ("-", false, null), (hidden ? "Show panda" : "Hide panda", false, () => PandaWindow.Me.SetHidden(!hidden)), ("Start with Windows" + (Native.Store ? "…" : ""), !Native.Store && StartsWithWindows, () => { if (Native.Store) Native.Open("ms-settings:startupapps"); else StartsWithWindows = !StartsWithWindows; }), ("-", false, null), ("Close the app", false, Quit)]);
     }
     public static void Quit() { Tray.Remove(); Native.StopWatching(); Current.Shutdown(); }
 
@@ -81,7 +81,7 @@ public class App : Application
         Directory.CreateDirectory(dir); int bad = 0; var log = new List<string>(); DispatcherUnhandledException += (_, e) => { bad++; log.Add("ERROR " + e.Exception); };
         Startup += async (_, _) =>
         {
-            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly; Ui.ForceMotion = true; long Mb() { using var p = Process.GetCurrentProcess(); return p.PrivateMemorySize64 / 1048576; }
+            log.Add($"     Store version: {Native.Store}"); RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly; Ui.ForceMotion = true; long Mb() { using var p = Process.GetCurrentProcess(); return p.PrivateMemorySize64 / 1048576; }
             void Shot(Window w, string n) { w.UpdateLayout(); var b = new RenderTargetBitmap((int)(w.ActualWidth * 2), (int)(w.ActualHeight * 2), 192, 192, System.Windows.Media.PixelFormats.Pbgra32); b.Render(w); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(b)); using var s = File.Create(Path.Combine(dir, n + ".png")); e.Save(s); }
             async Task Step(string n, Func<Task> a) { try { await a(); log.Add("PASS " + n); } catch (Exception e) { bad++; log.Add($"FAIL {n}: {e}"); } }
             var img = Path.Combine(Path.GetFullPath(dir), "Invoice.png"); await Step("Text to Image", async () => { var r = await Runner.RunAsync(new ConvertJob { Tool = Tools.Get("text-image"), Text = "Invoice number 1042\nThank you for your order.", OutputFolder = Path.GetFullPath(dir), Options = { ["name"] = "Invoice" } }); if (r.Files[0] != img) File.Move(r.Files[0], img, true); });

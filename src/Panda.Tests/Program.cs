@@ -99,6 +99,7 @@ Check("Panel opens on the side with room", Place.Beside(0, 0, 1920, 1040, 200, 5
     var c = ImageSearch.ReadCommons(System.Text.Json.JsonDocument.Parse("""{"query":{"pages":{"9":{"title":"File:B.jpg","index":2,"imageinfo":[{"mime":"image/jpeg","size":900,"width":2000,"height":1500,"url":"https://x.test/b.jpg","thumburl":"https://x.test/t"}]},"5":{"title":"File:A lion.jpg","index":1,"imageinfo":[{"mime":"image/jpeg","size":900,"width":5000,"height":3500,"url":"https://x.test/a.jpg","thumburl":"https://x.test/t","extmetadata":{"Artist":{"value":"<a href='x'>Ann &amp; Co</a>"},"LicenseShortName":{"value":"CC BY-SA 4.0"}}}]}}}}""").RootElement);
     Check("Download Image keeps only large, safe results", o.Count == 1 && o[0].License == "CC BY 2.0" && c.Count == 2 && c[0].Title == "A lion" && c[0].Creator == "Ann & Co");
 }
+await Fails<FriendlyException>("Download Image refuses adult searches", () => ImageSearch.Search("naked people", 1, default));
 var again = await Run("heic-jpg", ["photo.heic"]); Check("Never overwrites", again.Files[0].EndsWith("photo (1).jpg"));
 Console.WriteLine($"\n{ok} passed, {bad} failed"); return bad == 0 ? 0 : 1;
 class P(Action a) : IProgress<(double, string)> { public void Report((double, string) v) => a(); }

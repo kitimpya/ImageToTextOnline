@@ -21,6 +21,31 @@ jobs:
           $p = Start-Process dist\ImageToTextPanda.exe -ArgumentList '--selftest','selftest' -PassThru -Wait
           Get-Content selftest\selftest.txt
           exit $p.ExitCode
+      - name: Make the Microsoft Store package
+        shell: pwsh
+        run: ./store/build-msix.ps1 -Test
+      - name: Install the Store package and run it
+        shell: pwsh
+        run: |
+          Add-AppxPackage store\test.msix
+          Get-AppxPackage *ImageToTextPanda* | Format-List Name, Version, Status
+          $d = "$PWD\selftest-store"; Start-Process "$env:LOCALAPPDATA\Microsoft\WindowsApps\imagetotextpanda.exe" -ArgumentList '--selftest', "`"$d`""
+          for ($i = 0; $i -lt 60 -and -not (Test-Path "$d\selftest.txt"); $i++) { Start-Sleep 2 }
+          $t = Get-Content "$d\selftest.txt"; $t; if (($t -match 'FAIL|ERROR') -or -not ($t -match 'Store version: True')) { exit 1 }
+      - name: Microsoft certification check
+        shell: pwsh
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          Get-AppxPackage *ImageToTextPanda* | Remove-AppxPackage
+          & "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe" reset
+          & "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe" test -appxpackagepath "$PWD\store\test.msix" -reportoutputpath "$PWD\store\certification.xml"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: Microsoft-Store, path: "store/ImageToTextPanda.msix" }
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: store-check, path: "store/certification.xml\nselftest-store/" }
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: PandaSetup, path: installer/PandaSetup.exe }

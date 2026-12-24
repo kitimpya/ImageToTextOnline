@@ -11,14 +11,16 @@ public static class ImageSearch
     static readonly HttpClient Http = Make();
     static HttpClient Make() { var h = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(60) }; h.DefaultRequestHeaders.UserAgent.ParseAdd("ImageToTextPanda/1.2 (https://github.com/kitimpya/ImageToTextOnline)"); return h; }
     const int Large = 1600;
+    /// <summary>Keeps adult pictures out of the results as far as titles allow.</summary>
+    static readonly Regex Adult = new(@"\b(nud(e|es|ity|ist|ism)|naked|porn\w*|sex(y|ual)?|erotic\w*|genital\w*|penis\w*|vagina\w*|vulva\w*|topless|breasts?|nipples?|masturbat\w*|hentai|fetish|gore)\b", RegexOptions.IgnoreCase);
 
     public static async Task<List<OnlineImage>> Search(string query, int page, CancellationToken ct)
     {
-        query = query.Trim(); if (query == "") return []; var jobs = new[] { Safe(Openverse(query, page, ct)), Safe(Commons(query, page, ct)) }; var r = await Task.WhenAll(jobs); ct.ThrowIfCancellationRequested();
+        query = query.Trim(); if (query == "") return []; if (Adult.IsMatch(query)) throw new FriendlyException("This search is not available. Please try different words."); var jobs = new[] { Safe(Openverse(query, page, ct)), Safe(Commons(query, page, ct)) }; var r = await Task.WhenAll(jobs); ct.ThrowIfCancellationRequested();
         if (r.All(x => x.List == null)) { Log.Write(r[0].Error); throw new FriendlyException(r.Any(x => x.Error is HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests }) ? "The picture library is busy. Please wait a minute and try again." : "Pictures could not be loaded. Check your internet connection and try again."); }
         // take turns between the two libraries so the best matches of both come first
         var all = new List<OnlineImage>(); var a = r[0].List ?? []; var b = r[1].List ?? []; for (int i = 0; i < Math.Max(a.Count, b.Count); i++) { if (i < a.Count) all.Add(a[i]); if (i < b.Count) all.Add(b[i]); }
-        return [.. all.DistinctBy(x => x.Url)];
+        return [.. all.Where(x => !Adult.IsMatch(x.Title)).DistinctBy(x => x.Url)];
     }
     static async Task<(List<OnlineImage> List, Exception Error)> Safe(Task<List<OnlineImage>> t) { try { return (await t, null); } catch (Exception e) when (e is not OperationCanceledException || e is TaskCanceledException { InnerException: TimeoutException }) { return (null, e); } }
     static async Task<JsonDocument> Json(string url, CancellationToken ct) { using var r = await Http.GetAsync(url, ct); r.EnsureSuccessStatusCode(); return await JsonDocument.ParseAsync(await r.Content.ReadAsStreamAsync(ct), cancellationToken: ct); }

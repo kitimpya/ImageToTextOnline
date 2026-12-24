@@ -14,10 +14,10 @@ InstallDir "$LOCALAPPDATA\Programs\ImageToTextPanda"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
-VIProductVersion "1.3.0.0"
+VIProductVersion "1.4.0.0"
 VIAddVersionKey "ProductName" "${APP}"
 VIAddVersionKey "FileDescription" "${APP} Setup"
-VIAddVersionKey "FileVersion" "1.3.0"
+VIAddVersionKey "FileVersion" "1.4.0"
 VIAddVersionKey "LegalCopyright" "${APP}"
 !define MUI_ICON "panda.ico"
 !define MUI_UNICON "panda.ico"
@@ -55,7 +55,7 @@ Section "${APP} (required)"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${EXE}"
   WriteRegStr HKCU "${UN}" "DisplayName" "${APP}"
-  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.3.0"
+  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.4.0"
   WriteRegStr HKCU "${UN}" "Publisher" "${APP}"
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\${EXE}"
   WriteRegStr HKCU "${UN}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
