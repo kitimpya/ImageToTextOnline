@@ -1,0 +1,8 @@
+src
+assets
+store
+installer
+.git
+.github
+*.md
+!web/**

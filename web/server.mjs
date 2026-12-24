@@ -1,0 +1,100 @@
+// The shop: serves the page, takes payment with Paystack, emails the download link and serves the installer.
+// No packages to install. Settings come from environment variables (see web/README.md).
+import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import zlib from 'node:zlib'; import { pipeline } from 'node:stream/promises'; import { Readable } from 'node:stream'; import { fileURLToPath } from 'node:url';
+
+const E = process.env, HERE = path.dirname(fileURLToPath(import.meta.url)), PUB = path.join(HERE, 'public');
+const SITE = (E.SITE_URL || '').replace(/\/+$/, ''), PAYSTACK = E.PAYSTACK_API || 'https://api.paystack.co', RESEND = E.RESEND_API || 'https://api.resend.com';
+const PRICE = { KES: 20000, USD: 200 }, SHOW = { KES: 'Ksh 200', USD: '$2' };
+const need = ['SITE_URL', 'SUPABASE_URL', 'SUPABASE_KEY', 'PANDA_SHOP_KEY', 'PAYSTACK_SECRET_KEY', 'RESEND_API_KEY', 'EMAIL_FROM'].filter(k => !E[k]);
+if (need.length) console.warn('Missing settings: ' + need.join(', ') + '. The page works, but buying stays off until they are set.');
+class Say extends Error { constructor(m, code = 400) { super(m); this.code = code; } }   // a message that is safe to show
+
+const call = async (url, o = {}, ms = 15000) => { const r = await fetch(url, { ...o, signal: AbortSignal.timeout(ms) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { } if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}: ${(j?.message || t).slice(0, 200)}`); return j; };
+const db = (action, p = {}) => call(`${E.SUPABASE_URL}/rest/v1/rpc/panda_shop`, { method: 'POST', headers: { apikey: E.SUPABASE_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ p_key: E.PANDA_SHOP_KEY, p_action: action, p }) });
+const paystack = (p, body) => call(PAYSTACK + p, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + E.PAYSTACK_SECRET_KEY, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+
+// ---------- orders ----------
+const token = ref => crypto.createHmac('sha256', E.PANDA_SHOP_KEY || 'off').update('download:' + ref).digest('base64url').slice(0, 32);
+const link = ref => `${SITE}/download?order=${encodeURIComponent(ref)}&key=${token(ref)}`;
+const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const goodEmail = s => typeof s === 'string' && s.length <= 254 && /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/.test(s);
+const REF = /^panda-[a-z0-9]{20}$/;
+
+async function checkout(b, req) {
+  if (need.length) throw new Say('Buying is not open yet. Please come back soon.', 503);
+  const email = String(b.email || '').trim(), currency = b.currency === 'USD' ? 'USD' : 'KES'; if (!goodEmail(email)) throw new Say('Please enter a full email address, such as name@example.com.');
+  const reference = 'panda-' + crypto.randomBytes(16).toString('hex').slice(0, 20);
+  await db('create', { reference, email, currency, amount: PRICE[currency], country: req.headers['cf-ipcountry'] || '', source: String(b.source || '').slice(0, 200) });
+  try { const r = await paystack('/transaction/initialize', { email, amount: PRICE[currency], currency, reference, callback_url: `${SITE}/thank-you`, metadata: { cancel_action: `${SITE}/#buy`, custom_fields: [{ display_name: 'Product', variable_name: 'product', value: 'ImageToText Panda for Windows' }] } }); return { url: r.data.authorization_url }; }
+  catch (e) { console.error('checkout', e.message); throw new Say(currency === 'USD' && /currency/i.test(e.message) ? 'Dollar payments are not available right now. Please choose Ksh and pay by card or M-PESA.' : 'The payment page could not be opened. Please try again in a minute.', 502); }
+}
+/** Asks Paystack whether the order is really paid, then sends the email once. Safe to call many times. */
+const busy = new Map();
+function settle(reference) { if (!busy.has(reference)) busy.set(reference, work(reference).finally(() => busy.delete(reference))); return busy.get(reference); }
+async function work(reference) {
+  let o = await db('get', { reference }); if (!o) return null;
+  if (o.status !== 'paid') {
+    let d; try { d = (await paystack('/transaction/verify/' + encodeURIComponent(reference))).data; } catch (e) { if (/40[04]/.test(e.message)) return o; throw e; }
+    if (d.status !== 'success') return { ...o, state: d.status }; if (d.reference !== reference || d.amount < o.amount || d.currency !== o.currency) { console.error('Payment does not match order', reference, d.amount, d.currency); return o; }
+    o = await db('paid', { reference, channel: d.channel });
+  }
+  if (!o.emailed_at) try { await mail(o); o = await db('emailed', { reference }); } catch (e) { console.error('email', reference, e.message); }
+  return o;
+}
+async function mail(o, again = false) {
+  const url = link(o.reference), html = fs.readFileSync(path.join(HERE, 'emails/download.html'), 'utf8').replaceAll('{{link}}', url).replaceAll('{{order}}', o.reference).replaceAll('{{price}}', SHOW[o.currency]).replaceAll('{{site}}', SITE).replaceAll('{{help}}', E.SUPPORT_EMAIL ? `Need help? Write to ${E.SUPPORT_EMAIL}.` : '');
+  const text = `Your panda is ready.\n\nDownload ImageToText Panda for Windows:\n${url}\n\nOpen this email on your Windows computer, download the file and open it. If Windows says "Windows protected your PC", click More info, then Run anyway. It appears because the app is new.\n\nKeep this email. The link works again if you change computers.\n\nOrder ${o.reference}, ${SHOW[o.currency]} paid once.`;
+  await call(RESEND + '/emails', { method: 'POST', headers: { authorization: 'Bearer ' + E.RESEND_API_KEY, 'content-type': 'application/json', 'idempotency-key': o.reference + (again ? '-again-' + Math.floor(Date.now() / 600000) : '') }, body: JSON.stringify({ from: E.EMAIL_FROM, to: [o.email], subject: 'Your ImageToText Panda download', html, text, ...(E.SUPPORT_EMAIL ? { reply_to: E.SUPPORT_EMAIL } : {}) }) });
+}
+/** Finishes orders whose buyer closed the page before coming back. */
+async function sweep() { if (need.length) return; try { for (const o of await db('unfinished')) await settle(o.reference).catch(e => console.error('sweep', e.message)); } catch (e) { console.error('sweep', e.message); } }
+
+// ---------- installer ----------
+let release;   // the file is fetched once from private storage, checked, then served from this computer's disk
+const getRelease = () => release ??= fetchRelease().catch(e => { release = null; throw e; });
+async function fetchRelease() {
+  const m = await call(`${E.SUPABASE_URL}/functions/v1/panda-files`, { method: 'POST', headers: { 'x-panda-key': E.PANDA_SHOP_KEY, 'content-type': 'application/json' }, body: '{}' }); const file = path.join(os.tmpdir(), `panda-${m.sha256}.exe`);
+  if (!(fs.existsSync(file) && fs.statSync(file).size === m.size)) {
+    const tmp = file + '.' + process.pid, hash = crypto.createHash('sha256'); fs.writeFileSync(tmp, ''); for (const u of m.urls) { const r = await fetch(u); if (!r.ok) throw new Error('installer part ' + r.status); await pipeline(Readable.fromWeb(r.body), async function* (s) { for await (const c of s) { hash.update(c); yield c; } }, fs.createWriteStream(tmp, { flags: 'a' })); }
+    if (hash.digest('hex') !== m.sha256) { fs.rmSync(tmp); throw new Error('installer is damaged'); } fs.renameSync(tmp, file);
+  }
+  console.log('Installer ready, version ' + m.version); return { file, size: m.size, name: m.name, version: m.version };
+}
+async function download(req, res, q) {
+  const ref = q.get('order') || ''; if (!REF.test(ref) || !same(q.get('key') || '', token(ref))) throw new Say('This download link is not complete. Please open it again from your email.', 403);
+  const f = await getRelease(); const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || ''); let from = 0, to = f.size - 1; if (m) { from = +m[1]; if (m[2]) to = Math.min(to, +m[2]); if (from > to) { res.writeHead(416, { 'content-range': `bytes */${f.size}` }); return res.end(); } }
+  const o = req.method === 'GET' && from === 0 ? await db('downloaded', { reference: ref }) : await db('get', { reference: ref }); if (!o || o.status !== 'paid') throw new Say('This link has been used many times and is now closed. Please ask for a new one.', 403);
+  res.writeHead(m ? 206 : 200, { 'content-type': 'application/vnd.microsoft.portable-executable', 'content-length': to - from + 1, 'content-disposition': `attachment; filename="${f.name}"`, 'accept-ranges': 'bytes', 'cache-control': 'private, no-store', ...(m ? { 'content-range': `bytes ${from}-${to}/${f.size}` } : {}) });
+  if (req.method === 'HEAD') return res.end(); await pipeline(fs.createReadStream(f.file, { start: from, end: to }), res).catch(() => { });
+}
+
+// ---------- web ----------
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml' };
+const files = new Map(); (function load(d, base) { for (const n of fs.readdirSync(d)) { const p = path.join(d, n); if (fs.statSync(p).isDirectory()) { load(p, base + n + '/'); continue; } let b = fs.readFileSync(p); const x = path.extname(n), t = /^\.(html|css|js|svg|txt|xml)$/.test(x); if (x === '.html' || x === '.txt' || x === '.xml') b = Buffer.from(b.toString().replaceAll('{{site}}', SITE).replaceAll('{{support}}', E.SUPPORT_EMAIL ? `<p>Need help? Write to <a href="mailto:${E.SUPPORT_EMAIL}">${E.SUPPORT_EMAIL}</a>.</p>` : '')); files.set(base + (x === '.html' ? n.slice(0, -5).replace(/^index$/, '') : n), { b, br: t && zlib.brotliCompressSync(b), gz: t && zlib.gzipSync(b), type: TYPES[x] || 'application/octet-stream', html: x === '.html', tag: '"' + crypto.createHash('sha1').update(b).digest('base64url').slice(0, 16) + '"' }); } })(PUB, '/');
+const SAFE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'", ...(SITE.startsWith('https') ? { 'strict-transport-security': 'max-age=31536000' } : {}) };
+function file(req, res, f, code = 200) { const a = req.headers['accept-encoding'] || '', enc = f.br && /\bbr\b/.test(a) ? 'br' : f.gz && /gzip/.test(a) ? 'gzip' : '', b = enc === 'br' ? f.br : enc ? f.gz : f.b; const h = { ...SAFE, 'content-type': f.type, etag: f.tag, vary: 'accept-encoding', 'cache-control': f.html ? 'no-cache' : 'public, max-age=86400' }; if (code === 200 && req.headers['if-none-match'] === f.tag) { res.writeHead(304, h); return res.end(); } if (enc) h['content-encoding'] = enc; res.writeHead(code, { ...h, 'content-length': b.length }); res.end(req.method === 'HEAD' ? undefined : b); }
+const json = (res, code, b) => { res.writeHead(code, { ...SAFE, 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(b)); };
+const read = req => new Promise((ok, no) => { const c = []; let n = 0; req.on('data', d => { n += d.length; if (n > 100000) { no(new Say('Too large', 413)); req.destroy(); } else c.push(d); }).on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch { no(new Say('Bad request')); } }).on('error', no); });
+const hits = new Map(); const limit = (req, what, max) => { const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim(), k = what + ip, now = Date.now(), l = (hits.get(k) || []).filter(t => now - t < 600000); if (l.length >= max) throw new Say('Too many tries. Please wait ten minutes.', 429); l.push(now); hits.set(k, l); if (hits.size > 20000) hits.clear(); };
+
+export const server = http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x'), p = u.pathname.length > 1 ? u.pathname.replace(/\/+$/, '') : '/';
+  try {
+    if (p === '/health') return json(res, 200, { ok: true, ready: need.length === 0 });
+    if (req.method === 'POST') {
+      if (p === '/api/checkout') { limit(req, 'buy', 12); return json(res, 200, await checkout(await read(req), req)); }
+      if (p === '/api/resend') { limit(req, 'again', 4); const b = await read(req), email = String(b.email || '').trim(); if (!goodEmail(email)) throw new Say('Please enter the email address you paid with.'); if (need.length) throw new Say('This is not open yet.', 503); const [o] = await db('by_email', { email }); if (o) await mail(o, true); return json(res, 200, { ok: true }); }
+      // A webhook is only a nudge: the payment is always confirmed with Paystack before anything is sent.
+      if (p === '/api/paystack/webhook') { const b = await read(req), r = b?.data?.reference; if (REF.test(r || '') && !need.length) await settle(r); return json(res, 200, { ok: true }); }
+      return json(res, 404, { error: 'Not found' });
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Not allowed' });
+    if (p === '/api/order') { limit(req, 'order', 200); const r = u.searchParams.get('reference') || ''; if (!REF.test(r) || need.length) throw new Say('This order was not found.', 404); const o = await settle(r); if (!o) throw new Say('This order was not found.', 404); const [a, d] = o.email.split('@'); return json(res, 200, { status: o.status, state: o.state, emailed: !!o.emailed_at, email: a.slice(0, 2) + '•••@' + d, download: o.status === 'paid' ? link(r) : undefined }); }
+    if (p === '/download') return await download(req, res, u.searchParams);
+    const f = files.get(p); if (f) return file(req, res, f); return file(req, res, files.get('/404'), 404);
+  } catch (e) {
+    if (!(e instanceof Say)) console.error(p, e.message); if (res.headersSent) return res.destroy(); const m = e instanceof Say ? e.message : 'Something went wrong on our side. Please try again in a minute.', code = e.code >= 400 && e.code < 600 ? e.code : 500;
+    if (p.startsWith('/api')) return json(res, code, { error: m }); const f = files.get('/message'); const b = f.b.toString().replace('{{message}}', m.replace(/</g, '&lt;')); res.writeHead(code, { ...SAFE, 'content-type': f.type, 'cache-control': 'no-store' }); res.end(b);
+  }
+});
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const port = +E.PORT || 80; server.listen(port, '0.0.0.0', () => console.log('Panda shop on port ' + port)); if (!need.length) { getRelease().catch(e => console.error('installer', e.message)); setInterval(sweep, 120000).unref(); } for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => server.close(() => process.exit(0))); }

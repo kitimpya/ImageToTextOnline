@@ -1,0 +1,1 @@
+{ "name": "imagetotext-panda-site", "version": "1.0.0", "private": true, "type": "module", "engines": { "node": ">=20" }, "scripts": { "start": "node web/server.mjs", "build": "node --check web/server.mjs", "test": "node --test web/test.mjs" } }

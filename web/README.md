@@ -1,0 +1,23 @@
+# The shop
+
+A small website that sells ImageToText Panda: landing page, Paystack checkout, download by email. It has no packages to install.
+
+**Host:** HCode builds the `Dockerfile` in the top folder. Port 80. Leave the start and build commands empty.
+
+| Setting | What it is |
+|---|---|
+| `SITE_URL` | The site's address, such as https://example.com |
+| `SUPABASE_URL`, `SUPABASE_KEY` | Database address and publishable key |
+| `PANDA_SHOP_KEY` | The shop's own key. It opens only the panda orders. Keep it secret |
+| `PAYSTACK_SECRET_KEY` | From Paystack, Settings, API Keys. Use `sk_test_` first, then `sk_live_` |
+| `RESEND_API_KEY` | From Resend, API Keys, with sending access |
+| `EMAIL_FROM` | Such as `ImageToText Panda <panda@example.com>`, on a domain verified in Resend |
+| `SUPPORT_EMAIL` | Optional. Shown on the site and in emails |
+
+`/health` shows `"ready": true` when every required setting is there.
+
+**Orders** are in Supabase, table `panda.orders`. **The installer** is in the private storage bucket `panda-files`. **Prices** are at the top of `server.mjs`, and also in `public/site.js` and `public/index.html`.
+
+**Paystack webhook** is optional. The shop checks unfinished orders with Paystack every two minutes. If this Paystack account has no other webhook, set it to `SITE_URL/api/paystack/webhook` for faster emails.
+
+**Test:** `npm test` runs a full purchase with pretend services.
