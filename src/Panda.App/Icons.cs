@@ -45,6 +45,7 @@ public static class Icons
             case "merge": Page(d, Mix(c, Colors.White, .4), 3, 3, 26, 33); Page(d, c, 18, 12, 27, 33); d.DrawLine(P(w, 3), new(31.5, 24), new(31.5, 36)); d.DrawLine(P(w, 3), new(25.5, 30), new(37.5, 30)); break;
             case "code": Page(d, c); var pn = P(w, 2.8); d.DrawGeometry(null, pn, Geometry.Parse("M18,21 L13,27 L18,33 M30,21 L35,27 L30,33 M26,19.5 L22,34.5")); break;
             case "translate": d.DrawRoundedRectangle(Grad(Theme.C(Tools.Blue)), null, new(2, 3, 28, 28), 6, 6); Label(d, "A", 16, 16.5, 19, w); d.DrawRoundedRectangle(g, P(w, 1.6), new(20, 19, 26, 26), 6, 6); Label(d, "文", 33, 31.5, 16, w); break;
+            case "sign": Page(d, c, 5, 2, 32, 42); d.DrawGeometry(null, P(w, 2.6), Geometry.Parse("M11,33 C14,25 17,25 16,31 C15.5,35 19,28 21,31 C22.5,33.5 24,32 27,31")); d.DrawLine(P(new SolidColorBrush(Mix(c, Colors.White, .7)), 2.4), new(12, 18), new(22, 18)); d.DrawGeometry(Grad(Theme.C(Tools.Blue)), P(w, 1.6), Geometry.Parse("M27,30 L41,14 A3,3 0 0 1 46,18.5 L32,34 L26,36 Z")); break;
             case "download": Photo(d, c, new(3, 3, 37, 32)); d.DrawEllipse(Grad(Theme.C(Tools.Blue)), P(w, 2), new(35, 34), 11, 11); d.DrawGeometry(null, P(w, 2.8), Geometry.Parse("M35,28 L35,39 M30.5,35 L35,39.5 L39.5,35")); break;
             case "invert": d.DrawRoundedRectangle(g, null, new(3, 3, 42, 42), 10, 10); d.DrawEllipse(null, P(w, 3), new(24, 24), 12, 12); d.DrawGeometry(w, null, Geometry.Parse("M24,12 A12,12 0 0 1 24,36 Z")); break;
             case "qr" or "barcode":

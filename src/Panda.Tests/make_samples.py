@@ -47,6 +47,13 @@ for r in range(2,7): s[f'D{r}'].number_format='#,##0.00'
 s2=b.create_sheet('Codes'); s2.append(['Code','Name']); s2.append(['007','Bond']); b.save('sales.xlsx')
 P=pptx.Presentation(); a=P.slides.add_slide(P.slide_layouts[0]); a.shapes.title.text='Welcome Slide'; a.placeholders[1].text='A short subtitle'
 a=P.slides.add_slide(P.slide_layouts[1]); a.shapes.title.text='Main points'; a.placeholders[1].text='First point\nSecond point'; a.shapes.add_picture('note.jpg',5000000,4000000,width=3000000); P.save('slides.pptx')
+from pypdf import PdfReader,PdfWriter
+c=canvas.Canvas('plain.pdf',pagesize=(595,842)); c.drawString(72,760,'Please sign below'); c.save()
+for n,f in dict(turned=lambda p:p.rotate(90),turned180=lambda p:p.rotate(180),turned270=lambda p:p.rotate(270),cropped=lambda p:(p.mediabox.__setattr__('lower_left',(-50,-30)),p.cropbox.__setattr__('lower_left',(60,100)),p.cropbox.__setattr__('upper_right',(500,800)))).items():
+    wr=PdfWriter(clone_from=PdfReader('plain.pdf')); f(wr.pages[0]); wr.write(n+'.pdf')
+q=Image.new('RGB',(900,400),(225,220,208)); d=ImageDraw.Draw(q)
+for i in range(900): d.line((i,0,i,400),fill=tuple(int(v*(.6+.4*i/900)) for v in (225,220,208)))
+d.line([(150+i*6,200+int(60*__import__('math').sin(i/6))) for i in range(100)],fill=(25,40,120),width=7); q.save('paper.jpg',quality=85)
 open('data.csv','w',encoding='utf-8').write('Code;Name;Amount\n007;"Bond; James";1500.50\n042;Müller;99\n')
 open('words.txt','w',encoding='utf-8').write('Karibu sana!\n\nThis is a text file with café and naïve words.\n'+lorem*30)
 open('page.html','w').write('<h1>Hello page</h1><p>Some words for the PDF.</p>')

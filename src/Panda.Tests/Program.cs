@@ -24,6 +24,7 @@ async Task T(string id, string[] files, Action<ConvertResult> check, Action<Conv
 }
 async Task Fails<E>(string label, Func<Task> a) where E : Exception { try { await a(); bad++; Console.WriteLine("FAIL " + label + ": no error"); } catch (E) { ok++; Console.WriteLine("PASS " + label); } catch (Exception e) { bad++; Console.WriteLine($"FAIL {label}: {e.GetType().Name} {e.Message}"); } }
 
+void Check(string n, bool c) { if (c) { ok++; Console.WriteLine("PASS " + n); } else { bad++; Console.WriteLine("FAIL " + n); } }
 await T("image-text", ["note.jpg"], r => Is(r.Text.Contains("The delivery arrives on Monday morning at nine.") && r.Text.StartsWith("Meeting Notes") && r.Text.Contains("at nine." + Environment.NewLine + "Please bring") && File.ReadAllText(r.Files[0]) == r.Text, r.Text));
 await T("jpg-word", ["note.jpg"], r => { var t = Docx(r.Files[0]); Is(t.Contains("signed contract"), t); });
 await T("pdf-text", ["report.pdf"], r => Is(r.Text.Contains("Annual Report") && r.Text.Contains("Drill bits\t12\t85.50\t1,026.00") && r.Text.Contains("Second page"), r.Text));
@@ -70,14 +71,25 @@ if (Environment.GetEnvironmentVariable("PANDA_TEST_TRANSLATE") is { Length: > 0 
 if (Environment.GetEnvironmentVariable("PANDA_TEST_SENTENCES") is { Length: > 0 }) { foreach (var (f, t, x) in new[] { ("en", "sw", "Please send the invoice before Friday."), ("en", "sw", "The shop is closed on Sunday. Children under five enter free."), ("fr", "sw", "Le magasin est ouvert.") }) { await Translator.Download(f, t, null, default); Console.WriteLine($"     {f}>{t} {x} => " + Translator.Translate([x], f, t, new ConvertJob())[0]); } }
 if (Environment.GetEnvironmentVariable("PANDA_TEST_TRANSLATE") is not { Length: > 0 }) Console.WriteLine("SKIP Image Translator (needs a download; set PANDA_TEST_TRANSLATE=fr,sw)");
 
+byte[] red; using (var m = new MagickImage(MagickColors.Red, 60, 40)) red = m.ToByteArray(MagickFormat.Png32);
+foreach (var f in new[] { "plain", "turned", "turned180", "turned270", "cropped" })
+    await T("sign", [f + ".pdf"], r =>
+    {
+        using var b = PDFtoImage.Conversion.ToImage(File.ReadAllBytes(r.Files[0]), 0, null, new(Dpi: 72)); bool R(double x, double y) { var c = b.GetPixel((int)(x * b.Width), (int)(y * b.Height)); return c.Red > 200 && c.Green < 80; }
+        Is(R(.61, .71) && R(.79, .71) && R(.61, .79) && R(.79, .79), "signature is missing or misplaced"); Is(!R(.58, .75) && !R(.82, .75) && !R(.7, .68) && !R(.7, .82) && !R(.3, .25), "signature is the wrong size"); Is(r.Files[0].EndsWith("- signed.pdf"), "name");
+    }, j => j.Extra = new List<Stamp> { new(0, .6, .7, .2, .1, red) }, "Sign PDF (" + f + ")");
+await T("sign", ["report.pdf"], r => { Is(Pages(r.Files[0]) == 2 && Pdf(r.Files[0]).Contains("Annual Report"), "text kept"); }, j => j.Extra = new List<Stamp> { new(1, .1, .1, .2, .1, red), new(0, .1, .8, .2, .1, red) }, "Sign PDF (text stays, two pages)");
+{   var cut = Ink.CutOut(Path.Combine(S, "paper.jpg")); using var m = new MagickImage(cut); var px = m.GetPixels(); int seen = 0, blue = 0; for (int y = 0; y < m.Height; y += 2) for (int x = 0; x < m.Width; x += 2) { var c = px.GetPixel(x, y).ToColor(); if (c.A > 200) { seen++; if (c.B > c.R + 30) blue++; } } double share = seen * 4.0 / (m.Width * m.Height); Check("Signature lifted off a shadowed photo", m.Width is > 560 and < 640 && share is > .02 and < .25 && blue > seen * .9);
+    var stroke = Enumerable.Range(0, 60).Select(i => new Ink.Dot(i * 3, 40 + 20 * Math.Sin(i / 5.0), i * 12)).ToList(); var ink = Ink.ToPng([stroke], "#1D4ED8"); using var q = new MagickImage(ink); Check("Drawn signature is smooth and see-through", q.Width > 800 && q.GetPixels().GetPixel(0, 0).ToColor().A == 0); File.WriteAllBytes(Path.Combine(Out, "ink.png"), ink); File.WriteAllBytes(Path.Combine(Out, "cut.png"), cut); }
+await Fails<PasswordNeededException>("Sign PDF asks for the password", () => Run("sign", ["locked.pdf"], j => j.Extra = new List<Stamp> { new(0, .6, .7, .2, .1, red) }));
 await Fails<PasswordNeededException>("Asks for a PDF password", () => Run("pdf-text", ["locked.pdf"]));
 await Fails<PasswordNeededException>("Asks for a PDF password (merge)", () => Run("merge", ["report.pdf", "locked.pdf"]));
 await Fails<PasswordNeededException>("Asks for a PDF password (JPG)", () => Run("pdf-jpg", ["locked.pdf"]));
 await Fails<FriendlyException>("Explains a wrong file type", () => Run("pdf-text", ["note.jpg"]));
 await Fails<OperationCanceledException>("Cancel stops the work", () => Run("batch-text", ["note.jpg", "note2.png"], j => { var c = new CancellationTokenSource(); j.Cancel = c.Token; j.Progress = new P(() => c.Cancel()); }));
-void Check(string n, bool c) { if (c) { ok++; Console.WriteLine("PASS " + n); } else { bad++; Console.WriteLine("FAIL " + n); } }
+
 string[] N(string q) => Tools.Search(q).Select(t => t.Name).ToArray();
-Check("32 tools, all connected", Tools.All.Count == 32 && Tools.All.All(t => t.PerFile != null || t.All != null) && Tools.All.Select(t => t.Id).Distinct().Count() == 32);
+Check("33 tools, all connected", Tools.All.Count == 33 && Tools.All.All(t => t.PerFile != null || t.All != null) && Tools.All.Select(t => t.Id).Distinct().Count() == 33);
 Check("Search: OCR", new[] { "Image to Text", "Batch Image to Text", "PDF to Text" }.All(N("OCR").Contains)); Check("Search: translate", N("translate")[0] == "Image Translator"); Check("Search: statement", N("statement")[0] == "Bank Statement Converter"); Check("Search: spreadsheet", N("spreadsheet").Contains("CSV to Excel"));
 Check("Suggestions fit the file", new[] { "a.jpg", "a.pdf", "a.docx", "a.xlsx", "a.heic", "a.csv", "a.pptx", "a.txt", "a.html" }.All(f => { var s = Tools.Suggest([f], []).Tools; return s.Count > 0 && s.All(t => t.Accepts(f)); }) && Tools.Suggest(["a.pdf", "b.pdf"], []).Tools[0].Id == "merge");
 Check("Panel stays on screen at every edge and corner", new[] { (0, 0), (1920, 0), (0, 1040), (1920, 1040), (960, 0), (960, 1040), (0, 500), (1920, 500), (960, 520) }.All(c => new[] { 1.0, 1.5, 2.0 }.All(k => { var (x, y) = Place.Beside(0, 0, 1920, 1040, c.Item1, c.Item2, 150 * k, 480 * k, Math.Min(560 * k, 1040)); return x >= 0 && y >= 0 && x + 480 * k <= 1920.5 && y + Math.Min(560 * k, 1040) <= 1040.5; })));

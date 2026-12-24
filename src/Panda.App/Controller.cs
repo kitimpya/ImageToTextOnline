@@ -39,6 +39,7 @@ public static class Controller
             CloseMoreUnlessPinned();
             if (use.Count == 0) { if (!Dialogs.Input(t, job)) return; use = job.Files; }
             job.Files = [.. use];
+            if (t.Id == "sign") { if (job.Files.Count > 1) Toast.Show("One PDF at a time. The first one is open."); SignWindow.Open(job.Files[0]); return; }
             if (t.Combine && job.Files.Count > 1) { job.Files = [.. job.Files.OrderBy(f => f, Natural.Instance)]; if (!Dialogs.Order(t, job.Files)) return; }
             if (t.Id == "translate" && !await Dialogs.Language(job)) return;
             await Run(job);

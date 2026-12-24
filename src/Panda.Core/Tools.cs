@@ -62,6 +62,7 @@ public static class Tools
             T("bank", "Bank Statement Converter", "bank", Dark, "Turn a bank or M-PESA statement into a spreadsheet and check the balances.", ["Financial Tools", "Excel", "PDF"], ["statement", "mpesa", "m-pesa", "money", "transactions", "spreadsheet", "finance"], [.. Pdf, .. Images], Bank),
             T("heic-jpg", "HEIC to JPG", "HEIC", Green, "Turn iPhone photos into normal JPG pictures.", ["Image", "Batch Tools"], ["photo", "picture", "iphone", "apple", "heif"], [".heic", ".heif"], (j, f, r) => { j.Report(0.3, "Converting…"); using var im = Img.Load(f); im.Quality = 93; var o = Paths.Output(j, f, ".jpg"); im.Write(o, MagickFormat.Jpeg); r.Files.Add(o); }),
         };
+        l.Add(T("sign", "Sign PDF", "sign", Purple, "Add your signature, name or date to a PDF. Draw it, type it or use a photo.", ["PDF", "Office"], ["signature", "esign", "e-sign", "sign", "write", "initials", "contract", "form", "date"], Pdf, SignPdf.Run));
         l.Add(new() { Id = "download", Name = "Download Image", Icon = "download", Color = Sky, Description = "Find a large, good quality picture online and save it.", Categories = ["Image"], Keywords = ["photo", "picture", "search", "online", "internet", "find", "wallpaper", "web"], Input = InputKind.OnlineSearch, All = ImageSearch.Run });
         void Txts(string id, Action<ConvertJob, string, string, ConvertResult> run) { var t = l.First(x => x.Id == id); t.Input = InputKind.FilesOrText; t.All = (j, r) => { if (!string.IsNullOrWhiteSpace(j.Text)) run(j, null, j.Text, r); else if (j.Files.Count == 0) throw new FriendlyException("Please type some text first."); else foreach (var f in j.Files) run(j, f, ReadText(f), r); }; }
         Txts("text-pdf", TextPdf); Txts("text-image", TextImage);
@@ -75,7 +76,7 @@ public static class Tools
             var u = (j.Text ?? "").Trim(); if (u != "" && !u.Contains("://")) u = "https://" + u; if (!Uri.TryCreate(u, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) throw new FriendlyException("Please enter a full web address, such as https://example.com.");
             j.Report(0.3, "Opening the page…"); j.Options["name"] = uri.Host; var op = Paths.Output(j, null, ".pdf"); ToPdf.Url(uri.AbsoluteUri, op, j.Cancel); r.Files.Add(op);
         };
-        foreach (var x in l) x.OneAtATime = x.PerFile == OfficePdf || x.PerFile == OfficeJpg || x.Id == "translate";
+        foreach (var x in l) x.OneAtATime = x.PerFile == OfficePdf || x.PerFile == OfficeJpg || x.Id is "translate" or "sign";
         return l;
     }
 
