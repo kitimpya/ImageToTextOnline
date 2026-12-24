@@ -12,6 +12,6 @@ $m = (Get-Content store\AppxManifest.xml -Raw).Replace("@NAME@", $id.Name).Repla
 if ($id.Name -like "REPLACE*") { Write-Warning "store\identity.json still has placeholders, so Partner Center will not accept this package yet." }
 if ($Test) {
   $c = New-SelfSignedCertificate -Type Custom -Subject $id.Publisher -KeyUsage DigitalSignature -FriendlyName "Panda test" -CertStoreLocation Cert:\CurrentUser\My -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
-  Export-Certificate $c -FilePath store\test.cer | Out-Null; Import-Certificate store\test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+  Export-Certificate -Cert $c -FilePath store\test.cer | Out-Null; Import-Certificate -FilePath store\test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
   Copy-Item store\ImageToTextPanda.msix store\test.msix -Force; & "$bin\signtool.exe" sign /fd SHA256 /sha1 $c.Thumbprint store\test.msix; if ($LASTEXITCODE) { throw "signing failed" }
 }
