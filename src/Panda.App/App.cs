@@ -1,0 +1,98 @@
+using System.Diagnostics;
+using System.IO.Pipes;
+using System.Windows;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using Panda.Core;
+using System.Windows.Media;
+namespace Panda.App;
+
+public static class Program
+{
+    const string Id = "ImageToTextPanda-7c1e";
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception x) Log.Write(x); };
+        if (args.Length > 0 && args[0] == "--unregister") { App.StartsWithWindows = false; App.InExplorerMenu = false; return 0; }
+        using var one = new Mutex(true, Id, out bool first); var files = args.Where(a => !a.StartsWith("--")).Select(Path.GetFullPath).ToArray();
+        bool test = args.Length > 0 && args[0] == "--selftest"; if (!first && !test) { Send(files); return 0; }
+        var app = new App(); return test ? app.SelfTest(args.Length > 1 ? args[1] : "selftest") : app.Start(files);
+    }
+    static void Send(string[] files) { try { using var p = new NamedPipeClientStream(".", Id, PipeDirection.Out); p.Connect(4000); using var w = new StreamWriter(p); w.Write(files.Length == 0 ? "show" : string.Join("\n", files)); } catch (Exception e) { Log.Write(e); } }
+    /// <summary>Receives files from the Explorer menu. Several files arrive one by one, so they are collected for a moment.</summary>
+    public static async void Listen(Action<List<string>> got)
+    {
+        var all = new List<string>(); var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) }; t.Tick += (_, _) => { t.Stop(); var f = all.ToList(); all.Clear(); got(f); };
+        while (true) try { using var p = new NamedPipeServerStream(Id, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly); await p.WaitForConnectionAsync(); using var r = new StreamReader(p); var s = await r.ReadToEndAsync(); if (s != "show") all.AddRange(s.Split('\n', StringSplitOptions.RemoveEmptyEntries)); t.Stop(); t.Start(); } catch (Exception e) { Log.Write(e); await Task.Delay(500); }
+    }
+}
+
+public class App : Application
+{
+    static readonly List<int> keys = [];
+    public App()
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown; Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/ImageToTextPanda;component/Styles.xaml") }); Theme.Apply();
+        DispatcherUnhandledException += (_, e) => { Log.Write(e.Exception); e.Handled = true; try { Toast.Show("Something went wrong. Please try again."); } catch { } };
+    }
+    public int Start(string[] files)
+    {
+        Startup += async (_, _) =>
+        {
+            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly; new PandaWindow().Show(); Tray.Add(Native.Handle(PandaWindow.Me)); Ocr.Released += () => { Translator.Release(); TrimSoon(); }; TrimSoon(); if (!BindShortcuts()) Log.Write("A shortcut is used by another program"); Program.Listen(OpenFiles); SystemEvents.UserPreferenceChanged += (_, e) => { if (e.Category == UserPreferenceCategory.General) Dispatcher.BeginInvoke(Theme.Apply); };
+            if (files.Length > 0) OpenFiles([.. files]); else if (!Settings.Now.Welcomed) { Settings.Now.Welcomed = true; Settings.Now.Save(); await Task.Delay(700); Toast.Show("Hello! Select a file, then click me to convert it."); }
+        };
+        return Run();
+    }
+    static async void OpenFiles(List<string> f) { await PandaWindow.Me.Open(f.Count == 0); if (f.Count > 0) { Controller.SetFiles(f); if (Controller.More == null) PandaWindow.Me.ShowMore(); } }
+
+    public static void ShowTrayMenu()
+    {
+        PandaWindow.Me.Close_(); bool hidden = PandaWindow.Me.HiddenByUser;
+        Tray.Menu(Native.Handle(PandaWindow.Me), [("Open", false, () => _ = PandaWindow.Me.Open(true)), ("History", false, Dialogs.ShowHistory), ("Settings", false, Dialogs.ShowSettings), ("-", false, null), (hidden ? "Show panda" : "Hide panda", false, () => PandaWindow.Me.SetHidden(!hidden)), ("Start with Windows", StartsWithWindows, () => StartsWithWindows = !StartsWithWindows), ("-", false, null), ("Close the app", false, Quit)]);
+    }
+    public static void Quit() { Tray.Remove(); Native.StopWatching(); Current.Shutdown(); }
+
+    static DispatcherTimer trim;
+    /// <summary>A few seconds after work ends, unused memory goes back to Windows.</summary>
+    public static void TrimSoon() => Current?.Dispatcher.BeginInvoke(() => { trim ??= Timer(); trim.Stop(); trim.Start(); });
+    static DispatcherTimer Timer() { var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) }; t.Tick += (_, _) => { t.Stop(); if (PandaWindow.Me.IsOpen) return; GC.Collect(2, GCCollectionMode.Aggressive, true, true); Native.Trim(); }; return t; }
+
+    /// <summary>Registers every saved shortcut. False when at least one is already taken.</summary>
+    public static bool BindShortcuts()
+    {
+        foreach (var k in keys) HotKeys.Remove(k); keys.Clear(); bool ok = true; void Bind(string k, Action a) { if (string.IsNullOrEmpty(k)) return; int id = HotKeys.Add(k, a); if (id == 0) ok = false; else keys.Add(id); }
+        Bind(Settings.Now.HotKey, () => { if (PandaWindow.Me.IsOpen) PandaWindow.Me.Close_(); else _ = PandaWindow.Me.Open(true); }); foreach (var (id, k) in Settings.Now.Shortcuts) if (Tools.Get(id) is { } t) Bind(k, async () => { Controller.SetFiles(await ShellSelection.GetAsync()); Controller.Launch(t); }); return ok;
+    }
+
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", MenuKey = @"Software\Classes\*\shell\PandaConvert";
+    public static bool StartsWithWindows { get { using var k = Registry.CurrentUser.OpenSubKey(RunKey); return k?.GetValue("ImageToTextPanda") != null; } set { using var k = Registry.CurrentUser.CreateSubKey(RunKey); if (value) k.SetValue("ImageToTextPanda", $"\"{Environment.ProcessPath}\""); else k.DeleteValue("ImageToTextPanda", false); } }
+    public static bool InExplorerMenu
+    {
+        get { using var k = Registry.CurrentUser.OpenSubKey(MenuKey); return k != null; }
+        set { if (!value) { Registry.CurrentUser.DeleteSubKeyTree(MenuKey, false); return; } using var k = Registry.CurrentUser.CreateSubKey(MenuKey); k.SetValue("", "Convert with Panda"); k.SetValue("Icon", Environment.ProcessPath); k.SetValue("MultiSelectModel", "Player"); using var c = k.CreateSubKey("command"); c.SetValue("", $"\"{Environment.ProcessPath}\" \"%1\""); }
+    }
+
+    /// <summary>Opens every window, saves pictures of them and checks that conversions work. Used by the build on GitHub.</summary>
+    public int SelfTest(string dir)
+    {
+        Directory.CreateDirectory(dir); int bad = 0; var log = new List<string>(); DispatcherUnhandledException += (_, e) => { bad++; log.Add("ERROR " + e.Exception); };
+        Startup += async (_, _) =>
+        {
+            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly; long Mb() { using var p = Process.GetCurrentProcess(); return p.PrivateMemorySize64 / 1048576; }
+            void Shot(Window w, string n) { w.UpdateLayout(); var b = new RenderTargetBitmap((int)(w.ActualWidth * 2), (int)(w.ActualHeight * 2), 192, 192, System.Windows.Media.PixelFormats.Pbgra32); b.Render(w); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(b)); using var s = File.Create(Path.Combine(dir, n + ".png")); e.Save(s); }
+            async Task Step(string n, Func<Task> a) { try { await a(); log.Add("PASS " + n); } catch (Exception e) { bad++; log.Add($"FAIL {n}: {e}"); } }
+            var img = Path.Combine(Path.GetFullPath(dir), "Invoice.png"); await Step("Text to Image", async () => { var r = await Runner.RunAsync(new ConvertJob { Tool = Tools.Get("text-image"), Text = "Invoice number 1042\nThank you for your order.", OutputFolder = Path.GetFullPath(dir), Options = { ["name"] = "Invoice" } }); if (r.Files[0] != img) File.Move(r.Files[0], img, true); });
+            await Step("Panda", async () => { new PandaWindow().Show(); await Task.Delay(500); Shot(PandaWindow.Me, "1-panda"); log.Add($"     memory at rest {Mb()} MB"); PandaWindow.Me.LookAround(); await Task.Delay(900); Shot(PandaWindow.Me, "1-panda-eyes"); Tray.Add(Native.Handle(PandaWindow.Me)); }); await Step("Read selection", async () => log.Add("     " + (await ShellSelection.GetAsync()).Count + " files selected")); await Step("Circle", async () => { await PandaWindow.Me.Open(false); Controller.SetFiles([img]); await Task.Delay(500); Shot(PandaWindow.Me, "2-circle"); });
+            await Step("More Tools", async () => { PandaWindow.Me.ShowMore(); await Task.Delay(900); Shot(PandaWindow.Me, "3-circle-active"); Shot(Controller.More, "4-more-tools"); Controller.SetFiles([]); await Task.Delay(500); Shot(Controller.More, "5-no-file"); }); await Step("Dark mode", async () => { Settings.Now.Theme = "dark"; Theme.Apply(); Controller.SetFiles([img]); await Task.Delay(500); Shot(Controller.More, "6-dark"); Settings.Now.Theme = "light"; Theme.Apply(); PandaWindow.Me.Close_(); await Task.Delay(300); });
+            await Step("Image to Text and result", async () => { await Controller.Run(new ConvertJob { Tool = Tools.Get("image-text"), Files = [img] }); await Task.Delay(700); var w = Windows.OfType<ResultWindow>().First(); Shot(w, "7-result"); var t = Path.ChangeExtension(img, ".txt"); if (!File.Exists(t) || !File.ReadAllText(t).Contains("1042")) throw new Exception("text was not read"); w.Close(); });
+            log.Add($"     memory after reading {Mb()} MB"); await Step("Right app for each file", async () => { foreach (var x in new[] { ".docx", ".xlsx", ".pptx", ".pdf", ".txt", ".jpg", ".csv", ".html" }) log.Add($"     {x} opens with {OpenWith.Describe("a" + x)}"); await Task.CompletedTask; });
+            foreach (var src in new[] { "Download Image" }) try { ImageSearchWindow.Open("lion"); await Task.Delay(9000); Shot(Windows.OfType<ImageSearchWindow>().First(), "10-download-image"); Windows.OfType<ImageSearchWindow>().First().Close(); var r = await Runner.RunAsync(new ConvertJob { Tool = Tools.Get("download"), Text = "mountain lake", OutputFolder = Path.GetFullPath(dir) }); log.Add($"PASS {src}: {Path.GetFileName(r.Files[0])} {new FileInfo(r.Files[0]).Length / 1024} KB. {r.Notes[0]}"); File.Delete(r.Files[0]); } catch (Exception e) { log.Add($"NOTE {src}: {e.Message}"); }
+            await Step("Settings", async () => { Dialogs.ShowSettings(); await Task.Delay(500); Shot(Windows.OfType<Sheet>().Last(), "8-settings"); }); await Step("History", async () => { Dialogs.ShowHistory(); await Task.Delay(500); Shot(Windows.OfType<Sheet>().Last(), "9-history"); }); await Step("Toast", async () => { Toast.Show("Test"); await Task.Delay(200); });
+            Tray.Remove(); File.WriteAllLines(Path.Combine(dir, "selftest.txt"), log); Shutdown(bad);
+        };
+        return Run();
+    }
+}

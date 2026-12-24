@@ -1,0 +1,92 @@
+using ClosedXML.Excel;
+using DocumentFormat.OpenXml.Packaging;
+using ImageMagick;
+using Panda.Core;
+using UglyToad.PdfPig;
+
+// Runs every tool on real sample files and checks what is inside the result.
+string S = Path.Combine(AppContext.BaseDirectory, "samples"), Out = args.Length > 0 ? args[0] : Path.Combine(Path.GetTempPath(), "panda-tests"); if (Directory.Exists(Out)) Directory.Delete(Out, true); Directory.CreateDirectory(Out);
+int ok = 0, bad = 0;
+string Pdf(string f) { using var d = PdfDocument.Open(f); return string.Join(" ", d.GetPages().Select(p => string.Join(" ", p.GetWords().Select(w => w.Text)))); }
+int Pages(string f) { using var d = PdfDocument.Open(f); return d.NumberOfPages; }
+string Docx(string f) { using var d = WordprocessingDocument.Open(f, false); var e = new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(d).ToList(); if (e.Count > 0) throw new Exception("invalid docx: " + e[0].Description); return string.Join("\n", d.MainDocumentPart.Document.Body.Descendants<DocumentFormat.OpenXml.Wordprocessing.Paragraph>().Select(p => p.InnerText)); }
+string Cell(string f, string a, int s = 1) { using var w = new XLWorkbook(f); return w.Worksheet(s).Cell(a).GetFormattedString(); }
+void Is(bool c, string what) { if (!c) throw new Exception(what); }
+async Task<ConvertResult> Run(string id, string[] files, Action<ConvertJob> set = null)
+{
+    var j = new ConvertJob { Tool = Tools.Get(id), Files = files.Select(f => Path.Combine(S, f)).ToList(), OutputFolder = Path.Combine(Out, id) }; set?.Invoke(j); return await Runner.RunAsync(j);
+}
+async Task T(string id, string[] files, Action<ConvertResult> check, Action<ConvertJob> set = null, string label = null)
+{
+    var sw = System.Diagnostics.Stopwatch.StartNew(); label ??= Tools.Get(id)?.Name ?? id;
+    try { var r = await Run(id, files, set); Is(r.Failed.Count == 0, "failed: " + string.Join(";", r.Failed)); check(r); ok++; Console.WriteLine($"PASS {label} ({sw.ElapsedMilliseconds} ms)"); }
+    catch (Exception e) { bad++; Console.WriteLine($"FAIL {label}: {e.GetType().Name} {e.Message.Split('\n')[0]} {(e is FriendlyException ? "" : e.StackTrace?.Split('\n').FirstOrDefault(x => x.Contains("Panda.Core"))?.Trim())}"); }
+}
+async Task Fails<E>(string label, Func<Task> a) where E : Exception { try { await a(); bad++; Console.WriteLine("FAIL " + label + ": no error"); } catch (E) { ok++; Console.WriteLine("PASS " + label); } catch (Exception e) { bad++; Console.WriteLine($"FAIL {label}: {e.GetType().Name} {e.Message}"); } }
+
+await T("image-text", ["note.jpg"], r => Is(r.Text.Contains("The delivery arrives on Monday morning at nine.") && r.Text.StartsWith("Meeting Notes") && File.ReadAllText(r.Files[0]) == r.Text, r.Text));
+await T("jpg-word", ["note.jpg"], r => { var t = Docx(r.Files[0]); Is(t.Contains("signed contract"), t); });
+await T("pdf-text", ["report.pdf"], r => Is(r.Text.Contains("Annual Report") && r.Text.Contains("Drill bits\t12\t85.50\t1,026.00") && r.Text.Contains("Second page"), r.Text));
+await T("pdf-text", ["scan.pdf"], r => Is(r.Text.Contains("signed contract") && r.Notes.Count > 0, r.Text), label: "PDF to Text (scanned)");
+await T("pdf-text", ["locked.pdf"], r => Is(r.Text.Contains("Secret words"), r.Text), j => j.Password = "panda", "PDF to Text (password)");
+await T("pdf-word", ["report.pdf"], r => { var t = Docx(r.Files[0]); Is(t.Contains("Annual Report") && t.Contains("Safety gloves") && t.Contains("Closing words"), t); using var d = WordprocessingDocument.Open(r.Files[0], false); Is(d.MainDocumentPart.Document.Descendants<DocumentFormat.OpenXml.Wordprocessing.Table>().Single().Elements<DocumentFormat.OpenXml.Wordprocessing.TableRow>().Count() == 5, "table rows"); });
+await T("pdf-word", ["scan.pdf"], r => Is(Docx(r.Files[0]).Contains("signed contract"), "text"), label: "PDF to Word (scanned)");
+await T("text-pdf", ["words.txt"], r => { var t = Pdf(r.Files[0]); Is(t.Contains("café") && t.Contains("Karibu"), t[..80]); });
+await T("text-word", [], r => Is(Docx(r.Files[0]).Contains("Typed words"), "text"), j => j.Text = "Typed words\n\nSecond paragraph");
+await T("invert", ["note.jpg"], r => { using var a = new MagickImage(r.Files[0]); Is(a.GetPixels().GetPixel(5, 5).GetChannel(0) < 10, "not inverted"); });
+await T("text-image", [], r => { using var a = new MagickImage(r.Files[0]); Is(a.Width == 1200, "size"); }, j => j.Text = "Hello from the panda");
+await T("image-pdf", ["note.jpg", "note2.png", "photo.heic"], r => Is(r.Files.Count == 1 && Pages(r.Files[0]) == 3, "pages"));
+await T("qr-scan", ["qr.png"], r => Is(r.Text == "https://example.com/panda", r.Text));
+await T("word-pdf", ["plan.docx"], r => { var t = Pdf(r.Files[0]); Is(t.Contains("Project Plan") && t.Contains("Second step") && t.Contains("Safety gloves") && Pages(r.Files[0]) == 2, Pages(r.Files[0]) + t); });
+await T("pdf-jpg", ["report.pdf"], r => { Is(r.Files.Count == 2, "pages"); using var a = new MagickImage(r.Files[0]); Is(a.Width > 1500, "size"); });
+await T("merge", ["report.pdf", "second.pdf"], r => Is(Pages(r.Files[0]) == 3 && Pdf(r.Files[0]).Contains("Another document"), "pages"));
+await T("merge", ["report.pdf", "locked.pdf"], r => Is(Pages(r.Files[0]) == 3 && Pdf(r.Files[0]).Contains("Secret"), "pages"), j => j.Password = "panda", "Merge PDF (password)");
+await T("jpg-excel", ["table.jpg"], r => Is(Cell(r.Files[0], "A3") == "Drill bits" && Cell(r.Files[0], "D2") == "1,400.00" && Cell(r.Files[0], "B4") == "6", Cell(r.Files[0], "A3") + "|" + Cell(r.Files[0], "D2") + "|" + Cell(r.Files[0], "B4")));
+await T("qr-make", [], r => { Is(r.Files.Count == 2, "files"); var j = new ConvertJob { Tool = Tools.Get("qr-scan"), Files = [r.Files[0]] }; Is(Runner.RunAsync(j).Result.Text == "https://panda.test/a b", "read back"); }, j => j.Text = "https://panda.test/a b");
+await T("qr-make", [], r => { var j = new ConvertJob { Tool = Tools.Get("qr-scan"), Files = [r.Files[0]] }; Is(Runner.RunAsync(j).Result.Text == @"WIFI:T:WPA;S:Home\;Net;P:p\:ss;;", "wifi"); }, j => { j.Options["type"] = "wifi"; j.Options["ssid"] = "Home;Net"; j.Options["password"] = "p:ss"; }, "QR Code Generator (Wi-Fi)");
+await T("word-jpg", ["plan.docx"], r => Is(r.Files.Count == 2, "pages"));
+await T("pdf-excel", ["report.pdf"], r => Is(Cell(r.Files[0], "A2") == "Hammer" && Cell(r.Files[0], "D5") == "630.00", Cell(r.Files[0], "A2")));
+await T("barcode", ["barcode.png"], r => Is(r.Text.StartsWith("5901234123457"), r.Text));
+await T("excel-jpg", ["sales.xlsx"], r => Is(r.Files.Count == 2, "pages " + r.Files.Count));
+await T("pdf-csv", ["report.pdf"], r => Is(File.ReadAllText(r.Files[0]).Contains("Drill bits,12,85.50,\"1,026.00\""), File.ReadAllText(r.Files[0])));
+await T("html-pdf", ["page.html"], r => Is(Pdf(r.Files[0]).Contains("Hello page"), "text"));
+await T("pdf-html", ["report.pdf"], r => { var t = File.ReadAllText(r.Files[0]); Is(t.Contains("Annual Report</h1>") && t.Contains("<td>Hammer</td>"), t); });
+await T("image-text", ["sideways.jpg"], r => Is(r.Text.Contains("The delivery arrives on Monday morning at nine."), r.Text), label: "Image to Text (sideways photo)");
+await T("pdf-excel", ["complex.pdf"], r => { using var w = new XLWorkbook(r.Files[0]); var s = w.Worksheet(1); Is(s.Cell("A1").IsMerged() && s.Cell("A3").GetString() == "Nairobi" && s.Cell("A3").MergedRange()?.RowCount() == 2 && s.Cell("C3").GetString() == "Strong demand after the trade fair, with several repeat orders" && s.Cell("D4").GetDouble() == 80250, s.Cell("A3").GetString() + "|" + s.Cell("C3").GetString() + "|" + s.Cell("D4").GetString()); }, label: "PDF to Excel (merged cells, wrapped text)");
+await T("jpg-excel", ["complex.png"], r => { using var w = new XLWorkbook(r.Files[0]); var s = w.Worksheet(1); var c = s.CellsUsed().First(x => x.GetString() == "Nairobi"); Is(c.CellRight(2).GetString().Replace(" ", "") == "Strongdemandafterthetradefair,withseveralrepeatorders" && c.CellBelow().CellRight(3).GetDouble() == 80250, string.Join("|", s.CellsUsed().Select(x => x.GetString()))); }, label: "JPG to Excel (merged cells, wrapped text)");
+await T("pdf-word", ["complex.pdf"], r => { var t = Docx(r.Files[0]); using var d = WordprocessingDocument.Open(r.Files[0], false); var b = d.MainDocumentPart.Document.Body; Is(b.Descendants<DocumentFormat.OpenXml.Wordprocessing.Run>().Any(x => x.InnerText.StartsWith("bold words") && x.RunProperties?.Bold != null) && b.Descendants<DocumentFormat.OpenXml.Wordprocessing.Color>().Any(x => x.Val == "DC2626") && b.Descendants<DocumentFormat.OpenXml.Wordprocessing.VerticalMerge>().Any() && b.Descendants<DocumentFormat.OpenXml.Wordprocessing.GridSpan>().Any(), t); }, label: "PDF to Word (bold, colour, merged cells)");
+await T("bank", ["statement_scan.jpg"], r => Is(Cell(r.Files[0], "D2") == "55,000.00" && Cell(r.Files[0], "E6") == "42,349.50" && r.Notes[0].Contains("add up"), r.Notes[0] + Cell(r.Files[0], "D2")), label: "Bank Statement Converter (photo)");
+await T("batch-text", ["note.jpg", "note2.png", "photo.heic"], r => Is(r.Files.Count == 3 && r.Files.All(f => File.ReadAllText(f).Contains("signed contract")), "files"));
+await T("word-excel", ["plan.docx"], r => Is(Cell(r.Files[0], "A5") == "Measuring tape", Cell(r.Files[0], "A5")));
+await T("ppt-pdf", ["slides.pptx"], r => { var t = Pdf(r.Files[0]); Is(Pages(r.Files[0]) == 2 && t.Contains("Welcome Slide") && t.Contains("Second point"), Pages(r.Files[0]) + t); });
+await T("csv-excel", ["data.csv"], r => Is(Cell(r.Files[0], "A2") == "007" && Cell(r.Files[0], "B2") == "Bond; James" && Cell(r.Files[0], "C2") == "1500.50" && Cell(r.Files[0], "B3") == "Müller", Cell(r.Files[0], "A2")));
+await T("excel-csv", ["sales.xlsx"], r => { var t = File.ReadAllText(r.Files[0]); Is(r.Files.Count == 2 && t.Contains("3776") && File.ReadAllText(r.Files[1]).Contains("007,Bond"), t); });
+await T("excel-pdf", ["sales.xlsx"], r => { var t = Pdf(r.Files[0]); Is(t.Contains("1,026.00") && t.Contains("3,776.00") && t.Contains("Bond"), t); });
+await T("bank", ["statement.pdf"], r => { Is(Cell(r.Files[0], "D2") == "55,000.00" && Cell(r.Files[0], "C3") == "20,000.00" && Cell(r.Files[0], "E6") == "42,349.50" && Cell(r.Files[0], "F3") == "", Cell(r.Files[0], "D2") + Cell(r.Files[0], "F3")); Is(r.Notes[0].Contains("5 transactions"), r.Notes[0]); });
+await T("bank", ["statement_wrong.pdf"], r => Is(Cell(r.Files[0], "F4").Contains("does not add up") && r.Notes[0].Contains("need checking"), Cell(r.Files[0], "F4")), label: "Bank Statement Converter (finds wrong balance)");
+await T("heic-jpg", ["photo.heic"], r => { using var a = new MagickImage(r.Files[0]); Is(a.Format is MagickFormat.Jpeg or MagickFormat.Jpg && a.Width == 1000, "jpg"); });
+if (Environment.GetEnvironmentVariable("PANDA_TEST_TRANSLATE") is { Length: > 0 } langs)
+    foreach (var to in langs.Split(',')) { await Translator.Download("en", to, null, default); await T("translate", ["english.png"], r => { Is(r.Text.Length > 20 && !r.Text.Contains("weather"), r.Text); Console.WriteLine("     " + r.Text.Replace("\n", " ")); }, j => j.Options["to"] = to, "Image Translator (" + Translator.Name(to) + ")"); }
+if (Environment.GetEnvironmentVariable("PANDA_TEST_SENTENCES") is { Length: > 0 }) { foreach (var (f, t, x) in new[] { ("en", "sw", "Please send the invoice before Friday."), ("en", "sw", "The shop is closed on Sunday. Children under five enter free."), ("fr", "sw", "Le magasin est ouvert.") }) { await Translator.Download(f, t, null, default); Console.WriteLine($"     {f}>{t} {x} => " + Translator.Translate([x], f, t, new ConvertJob())[0]); } }
+if (Environment.GetEnvironmentVariable("PANDA_TEST_TRANSLATE") is not { Length: > 0 }) Console.WriteLine("SKIP Image Translator (needs a download; set PANDA_TEST_TRANSLATE=fr,sw)");
+
+await Fails<PasswordNeededException>("Asks for a PDF password", () => Run("pdf-text", ["locked.pdf"]));
+await Fails<PasswordNeededException>("Asks for a PDF password (merge)", () => Run("merge", ["report.pdf", "locked.pdf"]));
+await Fails<PasswordNeededException>("Asks for a PDF password (JPG)", () => Run("pdf-jpg", ["locked.pdf"]));
+await Fails<FriendlyException>("Explains a wrong file type", () => Run("pdf-text", ["note.jpg"]));
+await Fails<OperationCanceledException>("Cancel stops the work", () => Run("batch-text", ["note.jpg", "note2.png"], j => { var c = new CancellationTokenSource(); j.Cancel = c.Token; j.Progress = new P(() => c.Cancel()); }));
+void Check(string n, bool c) { if (c) { ok++; Console.WriteLine("PASS " + n); } else { bad++; Console.WriteLine("FAIL " + n); } }
+string[] N(string q) => Tools.Search(q).Select(t => t.Name).ToArray();
+Check("32 tools, all connected", Tools.All.Count == 32 && Tools.All.All(t => t.PerFile != null || t.All != null) && Tools.All.Select(t => t.Id).Distinct().Count() == 32);
+Check("Search: OCR", new[] { "Image to Text", "Batch Image to Text", "PDF to Text" }.All(N("OCR").Contains)); Check("Search: translate", N("translate")[0] == "Image Translator"); Check("Search: statement", N("statement")[0] == "Bank Statement Converter"); Check("Search: spreadsheet", N("spreadsheet").Contains("CSV to Excel"));
+Check("Suggestions fit the file", new[] { "a.jpg", "a.pdf", "a.docx", "a.xlsx", "a.heic", "a.csv", "a.pptx", "a.txt", "a.html" }.All(f => { var s = Tools.Suggest([f], []).Tools; return s.Count > 0 && s.All(t => t.Accepts(f)); }) && Tools.Suggest(["a.pdf", "b.pdf"], []).Tools[0].Id == "merge");
+Check("Panel stays on screen at every edge and corner", new[] { (0, 0), (1920, 0), (0, 1040), (1920, 1040), (960, 0), (960, 1040), (0, 500), (1920, 500), (960, 520) }.All(c => new[] { 1.0, 1.5, 2.0 }.All(k => { var (x, y) = Place.Beside(0, 0, 1920, 1040, c.Item1, c.Item2, 150 * k, 480 * k, Math.Min(560 * k, 1040)); return x >= 0 && y >= 0 && x + 480 * k <= 1920.5 && y + Math.Min(560 * k, 1040) <= 1040.5; })));
+Check("Panel opens on the side with room", Place.Beside(0, 0, 1920, 1040, 200, 500, 150, 480, 560).X > 200 && Place.Beside(0, 0, 1920, 1040, 1700, 500, 150, 480, 560).X < 1100 && Place.Beside(-1920, 0, 0, 1040, -200, 500, 150, 480, 560).X < -700);
+{   // answers in the format that the two picture libraries document
+    var o = ImageSearch.ReadOpenverse(System.Text.Json.JsonDocument.Parse("""{"results":[{"title":"Lion","url":"https://x.test/a.jpg","thumbnail":"https://x.test/t","foreign_landing_url":"https://x.test/p","creator":"Jane","license":"by","license_version":"2.0","width":4000,"height":3000},{"title":"Tiny","url":"https://x.test/b.jpg","thumbnail":"https://x.test/t","license":"by","width":400,"height":300},{"title":"Odd","url":"file:///c:/x.jpg","thumbnail":"https://x.test/t","license":"by","width":4000,"height":3000}]}""").RootElement);
+    var c = ImageSearch.ReadCommons(System.Text.Json.JsonDocument.Parse("""{"query":{"pages":{"9":{"title":"File:B.jpg","index":2,"imageinfo":[{"mime":"image/jpeg","size":900,"width":2000,"height":1500,"url":"https://x.test/b.jpg","thumburl":"https://x.test/t"}]},"5":{"title":"File:A lion.jpg","index":1,"imageinfo":[{"mime":"image/jpeg","size":900,"width":5000,"height":3500,"url":"https://x.test/a.jpg","thumburl":"https://x.test/t","extmetadata":{"Artist":{"value":"<a href='x'>Ann &amp; Co</a>"},"LicenseShortName":{"value":"CC BY-SA 4.0"}}}]}}}}""").RootElement);
+    Check("Download Image keeps only large, safe results", o.Count == 1 && o[0].License == "CC BY 2.0" && c.Count == 2 && c[0].Title == "A lion" && c[0].Creator == "Ann & Co");
+}
+var again = await Run("heic-jpg", ["photo.heic"]); Check("Never overwrites", again.Files[0].EndsWith("photo (1).jpg"));
+Console.WriteLine($"\n{ok} passed, {bad} failed"); return bad == 0 ? 0 : 1;
+class P(Action a) : IProgress<(double, string)> { public void Report((double, string) v) => a(); }

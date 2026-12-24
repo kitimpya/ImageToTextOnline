@@ -1,0 +1,1 @@
+<Project><PropertyGroup><LangVersion>latest</LangVersion><Nullable>disable</Nullable><ImplicitUsings>enable</ImplicitUsings><Version>1.2.0</Version><Company>ImageToText Panda</Company><Product>ImageToText Panda</Product><NoWarn>$(NoWarn);CA1416;WPF0001;NU1701</NoWarn><SatelliteResourceLanguages>en</SatelliteResourceLanguages></PropertyGroup></Project>

@@ -1,0 +1,19 @@
+ImageToText Panda uses these free components. Full licence texts are at the addresses shown.
+
+.NET, WPF, ONNX Runtime, Open XML SDK (Microsoft)   MIT          https://github.com/dotnet  https://github.com/microsoft/onnxruntime  https://github.com/dotnet/Open-XML-SDK
+Microsoft Visual C++ runtime                        Microsoft    Redistributed under the Visual Studio distributable code terms
+PP-OCRv6 and PP-LCNet models (PaddleOCR)            Apache-2.0   https://github.com/PaddlePaddle/PaddleOCR
+RapidOcrNet, based on RapidOCR                      Apache-2.0   https://github.com/BobLd/RapidOcrNet  https://github.com/RapidAI/RapidOCR
+Clipper2                                            BSL-1.0      https://github.com/AngusJohnson/Clipper2
+PdfPig                                              Apache-2.0   https://github.com/UglyToad/PdfPig
+PDFtoImage                                          MIT          https://github.com/sungaila/PDFtoImage
+PDFium                                              BSD-3-Clause / Apache-2.0  https://pdfium.googlesource.com/pdfium
+SkiaSharp and Skia                                  MIT / BSD-3-Clause  https://github.com/mono/SkiaSharp
+PDFsharp 6.2                                        MIT          https://github.com/empira/PDFsharp
+ClosedXML, ExcelDataReader, QRCoder                 MIT          https://github.com/ClosedXML/ClosedXML  https://github.com/ExcelDataReader/ExcelDataReader  https://github.com/codebude/QRCoder
+CsvHelper                                           Apache-2.0 or MS-PL  https://github.com/JoshClose/CsvHelper
+Magick.NET and ImageMagick                          Apache-2.0 / ImageMagick  https://github.com/dlemstra/Magick.NET
+  includes libheif and libde265 (LGPL-3.0)          LGPL-3.0     https://github.com/strukturag
+ZXing.Net                                           Apache-2.0   https://github.com/micjahn/ZXing.Net
+Urbanist font                                       OFL-1.1      https://github.com/coreyhu/Urbanist
+OPUS-MT translation models (downloaded on request)  CC-BY-4.0 / Apache-2.0  https://github.com/Helsinki-NLP/Opus-MT
