@@ -27,7 +27,7 @@ public static class ImageSearch
     public static List<OnlineImage> ReadOpenverse(JsonElement root)
     {
         var l = new List<OnlineImage>(); if (!root.TryGetProperty("results", out var rs)) return l;
-        foreach (var x in rs.EnumerateArray()) { var i = new OnlineImage { Title = S(x, "title") ?? "Picture", Url = S(x, "url"), Thumb = S(x, "thumbnail"), Page = S(x, "foreign_landing_url"), Creator = S(x, "creator"), License = $"CC {S(x, "license")?.ToUpperInvariant()} {S(x, "license_version")}".Replace("CC CC0", "CC0").Replace("CC PDM", "Public domain").Trim(), Source = "Openverse", Width = N(x, "width"), Height = N(x, "height") }; if (Good(i)) l.Add(i); }
+        foreach (var x in rs.EnumerateArray()) { var i = new OnlineImage { Title = Regex.Replace(S(x, "title") ?? "Picture", @"^File:|\.(jpe?g|png|webp)$", "", RegexOptions.IgnoreCase), Url = S(x, "url"), Thumb = S(x, "thumbnail"), Page = S(x, "foreign_landing_url"), Creator = S(x, "creator"), License = $"CC {S(x, "license")?.ToUpperInvariant()} {S(x, "license_version")}".Replace("CC CC0", "CC0").Replace("CC PDM", "Public domain").Trim(), Source = "Openverse", Width = N(x, "width"), Height = N(x, "height") }; if (Good(i)) l.Add(i); }
         return l;
     }
     static async Task<List<OnlineImage>> Commons(string q, int page, CancellationToken ct) { using var d = await Json($"https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=20&gsroffset={(page - 1) * 20}&gsrsearch={Uri.EscapeDataString($"filetype:bitmap filew:>{Large - 1} {q}")}&prop=imageinfo&iiprop=url%7Csize%7Cmime%7Cextmetadata&iiextmetadatafilter=LicenseShortName%7CArtist&iiurlwidth=330", ct); return ReadCommons(d.RootElement); }
@@ -46,7 +46,13 @@ public static class ImageSearch
     static string S(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     static int N(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) ? n : 0;
 
-    public static async Task<byte[]> Thumb(string url, CancellationToken ct) { using var r = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct); r.EnsureSuccessStatusCode(); if (r.Content.Headers.ContentLength > 5_000_000) throw new IOException("Too large"); return await r.Content.ReadAsByteArrayAsync(ct); }
+    /// <summary>A small preview. When the library's own preview service fails, the original site is used.</summary>
+    public static async Task<byte[]> Preview(OnlineImage i, CancellationToken ct)
+    {
+        var from = new List<string> { i.Thumb }; var m = Regex.Match(i.Url, @"^https?://upload\.wikimedia\.org/wikipedia/commons/(\w/\w\w)/([^/?]+)"); if (m.Success) from.Add($"https://upload.wikimedia.org/wikipedia/commons/thumb/{m.Groups[1].Value}/{m.Groups[2].Value}/330px-{m.Groups[2].Value}"); from.Add(i.Url);
+        for (int k = 0; ; k++) try { return await Thumb(from[k], ct); } catch (Exception e) when (e is HttpRequestException or IOException && k + 1 < from.Count) { }
+    }
+    static async Task<byte[]> Thumb(string url, CancellationToken ct) { using var r = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct); r.EnsureSuccessStatusCode(); if (r.Content.Headers.ContentLength > 5_000_000) throw new IOException("Too large"); return await r.Content.ReadAsByteArrayAsync(ct); }
 
     /// <summary>Used by the Download Image tool: saves the chosen picture, or the best match for the typed words.</summary>
     public static void Run(ConvertJob j, ConvertResult r)
