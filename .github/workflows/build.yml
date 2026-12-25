@@ -29,6 +29,11 @@ jobs:
         run: |
           foreach ($m in 'before', 'after') { $a = @('--speedtest', "selftest\speed-$m"); if ($m -eq 'before') { $a += '--before' }; $p = Start-Process dist\ImageToTextPanda.exe -ArgumentList $a -PassThru; if (-not $p.WaitForExit(240000)) { $p.Kill(); "$m did not finish" }; "== $m"; Get-Content "selftest\speed-$m\speed.txt"; $last = $p.ExitCode }
           exit $last
+      - name: Take pictures of the installer
+        shell: pwsh
+        continue-on-error: true
+        timeout-minutes: 4
+        run: ./installer/pictures.ps1
       - name: Make the Microsoft Store package
         shell: pwsh
         run: ./store/build-msix.ps1 -Test
