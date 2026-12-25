@@ -156,6 +156,7 @@ export const server = http.createServer(async (req, res) => {
     if (p === '/launcher') return launcher(req, res, u.searchParams);
     if (p === '/download') return await download(req, res, u.searchParams);
     if (p.endsWith('.html') || (u.pathname !== p && files.has(p))) { const to = p.replace(/\.html$/, '').replace(/^\/index$/, '/'); if (files.has(to)) { res.writeHead(301, { ...SAFE, location: to + u.search }); return res.end(); } }   // one address for each page
+    const also = { '/terms-of-service': '/terms', '/terms-and-conditions': '/terms', '/privacy-policy': '/privacy', '/refund-policy': '/refunds', '/refund': '/refunds' }[p]; if (also) { res.writeHead(301, { ...SAFE, location: also }); return res.end(); }
     const f = files.get(p); if (f) return file(req, res, f); return file(req, res, files.get('/404'), 404);
   } catch (e) {
     if (!(e instanceof Say)) console.error(p, e.message); if (res.headersSent) return res.destroy(); const m = e instanceof Say ? e.message : 'Something went wrong on our side. Please try again in a minute.', code = e.code >= 400 && e.code < 600 ? e.code : 500;
