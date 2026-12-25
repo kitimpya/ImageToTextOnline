@@ -79,6 +79,7 @@ Important facts:
 - [Use cases](https://www.imagetotextonline.co.ke/use-cases)
 - [Integrations](https://www.imagetotextonline.co.ke/integrations)
 - [Free tools](https://www.imagetotextonline.co.ke/free-tools)
+- [Viral tweet checker](https://www.imagetotextonline.co.ke/tweet-checker)
 - [Templates](https://www.imagetotextonline.co.ke/templates)
 - [Documentation](https://www.imagetotextonline.co.ke/documentation)
 - [Glossary](https://www.imagetotextonline.co.ke/glossary)
