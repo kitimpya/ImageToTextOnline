@@ -63,6 +63,7 @@ public static class SignPdf
         catch (Exception e) when (e is not IOException and not UnauthorizedAccessException) { Log.Write(e); throw new FriendlyException("This PDF uses an unusual format and could not be signed. Print it to a new PDF first, then sign that one."); }
         using (d)
         {
+            if (d.Version < 14) d.Version = 14;   // see-through pictures came with PDF 1.4; in an older file they would turn into black boxes
             foreach (var g in stamps.GroupBy(s => s.Page))
             {
                 j.Cancel.ThrowIfCancellationRequested(); if (g.Key < 0 || g.Key >= d.PageCount) continue; var page = d.Pages[g.Key]; Place(page, g);

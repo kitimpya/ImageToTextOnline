@@ -1,4 +1,7 @@
 {
+ "1.7.1": [
+  "Fixed: signatures and dates turned into black boxes on some older PDFs."
+ ],
  "1.7.0": [
   "Highlight text in your browser, click the panda and turn it into a PDF, Word file or picture.",
   "The X sends the panda to your taskbar. Close him there and nothing keeps running."
