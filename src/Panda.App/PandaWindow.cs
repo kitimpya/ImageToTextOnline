@@ -29,8 +29,8 @@ public class PandaWindow : Window
         ring = new Path { Data = Geometry.Parse("M56,3 A53,53 0 0 1 109,56"), Width = 112, Height = 112, Stroke = Theme.B("#8B5CF6"), StrokeThickness = 5, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, RenderTransformOrigin = new(.5, .5), RenderTransform = spin, Visibility = Visibility.Collapsed }; hub.Children.Add(ring);
         AutomationProperties.SetName(hub, "Panda. Click to open the tools"); Canvas.SetLeft(hub, Half - Hub); Canvas.SetTop(hub, Half - Hub); root.Children.Add(hub);
         hub.MouseLeftButtonDown += Down; hub.MouseMove += Move; hub.MouseLeftButtonUp += Up; hub.MouseRightButtonUp += (_, e) => { e.Handled = true; App.ShowTrayMenu(); }; hub.MouseEnter += (_, _) => { if (!IsOpen) { Ui.Scale(hub, Idle * 1.08, 140); LookAround(); } }; hub.MouseLeave += (_, _) => { if (!IsOpen) Ui.Scale(hub, Idle, 140); };
-        AllowDrop = true; DragEnter += (_, e) => { if (e.Data.GetDataPresent(DataFormats.FileDrop)) _ = Open(false); }; DragOver += (_, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
-        Drop += (_, e) => { if (Controller.Dropped(e.Data) is { Count: > 0 } f) { Controller.SetFiles(f); var hit = (e.OriginalSource as FrameworkElement)?.Tag as string; if (hit is not null and not "more") { Close_(); Controller.Launch(Tools.Get(hit)); } else { _ = Open(false); ShowMore(); } } };
+        AllowDrop = true; DragEnter += (_, e) => { if (e.Data.GetDataPresent(DataFormats.FileDrop) && !Online(e.Data)) _ = Open(false); }; DragOver += (_, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) || Online(e.Data) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
+        Drop += (_, e) => { if (Online(e.Data) && Clicked.From(e.Data) is { } web) { Close_(); ImageSearchWindow.Open(null, web); return; } if (Controller.Dropped(e.Data) is { Count: > 0 } f) { Controller.SetFiles(f); var hit = (e.OriginalSource as FrameworkElement)?.Tag as string; if (hit is not null and not "more") { Close_(); Controller.Launch(Tools.Get(hit)); } else { _ = Open(false); ShowMore(); } } };
         SourceInitialized += (_, _) => { Native.ToolWindow(this, true); HotKeys.Init(this); }; Loaded += (_, _) => Restore(); DpiChanged += (_, _) => Dispatcher.BeginInvoke(Reposition, DispatcherPriority.Loaded);
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) }; t.Tick += (_, _) => { bool hide = hiddenByUser || Native.FullScreenApp(); if (hide == IsVisible) { if (hide) Hide(); else { Show(); Reposition(); } } else if (IsVisible) Native.Raise(this); }; t.Start();
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(() => Snap(false));
@@ -61,6 +61,8 @@ public class PandaWindow : Window
 
     // ---------- menu ----------
     (double, double)? home;
+    /// <summary>True for a picture dragged out of a browser.</summary>
+    static bool Online(IDataObject d) => d.GetDataPresent(DataFormats.Html) || d.GetDataPresent("UniformResourceLocatorW") || d.GetDataPresent("text/x-moz-url");
     public async Task Open(bool detect, Task<List<string>> selection = null)
     {
         if (hiddenByUser) SetHidden(false);

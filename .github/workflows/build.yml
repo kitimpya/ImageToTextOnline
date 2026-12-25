@@ -24,6 +24,14 @@ jobs:
           $p = Start-Process dist\ImageToTextPanda.exe -ArgumentList '--selftest','selftest' -PassThru -Wait
           Get-Content selftest\selftest.txt
           exit $p.ExitCode
+      - name: Click pictures in Chrome, Edge and Firefox
+        shell: pwsh
+        timeout-minutes: 6
+        run: |
+          $p = Start-Process dist\ImageToTextPanda.exe -ArgumentList '--picktest','selftest\pick' -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); "did not finish" }
+          Get-Content selftest\pick\picktest.txt
+          exit $p.ExitCode
       - name: Time every click, the old way and the new way
         shell: pwsh
         run: |

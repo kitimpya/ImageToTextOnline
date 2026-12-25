@@ -17,8 +17,8 @@ public static class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception x) Log.Write(x); };
         if (args.Length > 0 && args[0] == "--unregister") { App.StartsWithWindows = false; App.InExplorerMenu = false; return 0; }
         using var one = new Mutex(true, Id, out bool first); var files = args.Where(a => !a.StartsWith("--")).Select(Path.GetFullPath).ToArray();
-        bool test = args.Length > 0 && args[0] is "--selftest" or "--speedtest"; if (!first && !test) { Send(files); return 0; }
-        var app = new App(); return test && args[0] == "--speedtest" ? app.SpeedTest(args[1], args.Contains("--before")) : test ? app.SelfTest(args.Length > 1 ? args[1] : "selftest") : app.Start(files);
+        bool test = args.Length > 0 && args[0] is "--selftest" or "--speedtest" or "--picktest"; if (!first && !test) { Send(files); return 0; }
+        var app = new App(); return test && args[0] == "--picktest" ? app.PickTest(args[1]) : test && args[0] == "--speedtest" ? app.SpeedTest(args[1], args.Contains("--before")) : test ? app.SelfTest(args.Length > 1 ? args[1] : "selftest") : app.Start(files);
     }
     static void Send(string[] files) { try { using var p = new NamedPipeClientStream(".", Id, PipeDirection.Out); p.Connect(4000); using var w = new StreamWriter(p); w.Write(files.Length == 0 ? "show" : string.Join("\n", files)); } catch (Exception e) { Log.Write(e); } }
     /// <summary>Receives files from the Explorer menu. Several files arrive one by one, so they are collected for a moment.</summary>
@@ -29,7 +29,7 @@ public static class Program
     }
 }
 
-public class App : Application
+public partial class App : Application
 {
     static readonly List<int> keys = [];
     public App()
@@ -41,7 +41,7 @@ public class App : Application
     {
         Startup += async (_, _) =>
         {
-            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly; new PandaWindow().Show(); Tray.Add(Native.Handle(PandaWindow.Me)); Ocr.Released += () => { Translator.Release(); RestSoon(); }; Speed.Watch(); Ready.Soon(); if (!BindShortcuts()) Log.Write("A shortcut is used by another program"); Program.Listen(OpenFiles); SystemEvents.UserPreferenceChanged += (_, e) => { if (e.Category == UserPreferenceCategory.General) Dispatcher.BeginInvoke(Theme.Apply); };
+            RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly; new PandaWindow().Show(); Tray.Add(Native.Handle(PandaWindow.Me)); Ocr.Released += () => { Translator.Release(); RestSoon(); }; Speed.Watch(); Ready.Soon(); Clicked.Start(); if (!BindShortcuts()) Log.Write("A shortcut is used by another program"); Program.Listen(OpenFiles); SystemEvents.UserPreferenceChanged += (_, e) => { if (e.Category == UserPreferenceCategory.General) Dispatcher.BeginInvoke(Theme.Apply); };
             if (files.Length > 0) OpenFiles([.. files]); else if (!Settings.Now.Welcomed) { Settings.Now.Welcomed = true; Settings.Now.Save(); await Task.Delay(700); Toast.Show("Hello! Select a file, then click me to convert it."); }
         };
         return Run();
@@ -114,7 +114,7 @@ public class App : Application
             await Step("More Tools", async () => { PandaWindow.Me.ShowMore(); await Task.Delay(900); Shot(PandaWindow.Me, "3-circle-active"); Shot(Controller.More, "4-more-tools"); Controller.SetFiles([]); await Task.Delay(500); Shot(Controller.More, "5-no-file"); }); await Step("Dark mode", async () => { Settings.Now.Theme = "dark"; Theme.Apply(); Controller.SetFiles([img]); await Task.Delay(500); Shot(Controller.More, "6-dark"); Settings.Now.Theme = "light"; Theme.Apply(); PandaWindow.Me.Close_(); await Task.Delay(300); });
             await Step("Image to Text and result", async () => { await Controller.Run(new ConvertJob { Tool = Tools.Get("image-text"), Files = [img] }); await Task.Delay(700); var w = Windows.OfType<ResultWindow>().First(); Shot(w, "7-result"); var t = Path.ChangeExtension(img, ".txt"); if (!File.Exists(t) || !File.ReadAllText(t).Contains("1042")) throw new Exception("text was not read"); w.Close(); });
             log.Add($"     memory after reading {Mb()} MB"); await Step("Right app for each file", async () => { foreach (var x in new[] { ".docx", ".xlsx", ".pptx", ".pdf", ".txt", ".jpg", ".csv", ".html" }) log.Add($"     {x} opens with {OpenWith.Describe("a" + x)}"); await Task.CompletedTask; });
-            foreach (var src in new[] { "Download Image" }) try { ImageSearchWindow.Open("lion"); await Task.Delay(14000); Shot(Windows.OfType<ImageSearchWindow>().First(), "10-download-image"); Windows.OfType<ImageSearchWindow>().First().Close(); var r = await Runner.RunAsync(new ConvertJob { Tool = Tools.Get("download"), Text = "mountain lake", OutputFolder = Path.GetFullPath(dir) }); log.Add($"PASS {src}: {Path.GetFileName(r.Files[0])} {new FileInfo(r.Files[0]).Length / 1024} KB. {r.Notes[0]}"); File.Delete(r.Files[0]); } catch (Exception e) { log.Add($"NOTE {src}: {e.Message}"); }
+            foreach (var src in new[] { "Download Image" }) try { ImageSearchWindow.Open("lion"); await Task.Delay(1000); Windows.OfType<ImageSearchWindow>().First().Sample(WebPicture.Make("https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/Grosser_Panda.JPG/960px-Grosser_Panda.JPG", "https://en.wikipedia.org/wiki/Giant_panda", "Giant panda eating bamboo")); await Task.Delay(13000); Shot(Windows.OfType<ImageSearchWindow>().First(), "10-download-image"); Windows.OfType<ImageSearchWindow>().First().Close(); var r = await Runner.RunAsync(new ConvertJob { Tool = Tools.Get("download"), Text = "mountain lake", OutputFolder = Path.GetFullPath(dir) }); log.Add($"PASS {src}: {Path.GetFileName(r.Files[0])} {new FileInfo(r.Files[0]).Length / 1024} KB. {r.Notes[0]}"); File.Delete(r.Files[0]); } catch (Exception e) { log.Add($"NOTE {src}: {e.Message}"); }
             await Step("Sign PDF", async () =>
             {
                 var r = await Runner.RunAsync(new ConvertJob { Tool = Tools.Get("text-pdf"), Text = "Rental agreement\n\nThe tenant agrees to pay the rent on the first day of every month.\nThe landlord agrees to keep the house in good repair.\n\n\n\nTenant signature:\n\n\n\nDate:", OutputFolder = Path.GetFullPath(dir), Options = { ["name"] = "Agreement" } }); SignWindow.Open(r.Files[0]); await Task.Delay(1500); var w = Windows.OfType<SignWindow>().First(); w.Sample(); await Task.Delay(600); Shot(w, "11-sign"); var o = await Runner.RunAsync(new ConvertJob { Tool = Tools.Get("sign"), Files = [r.Files[0]], Extra = w.Stamps(), OutputFolder = Path.GetFullPath(dir) }); w.Close(); if ((await Thumbs.Get(o.Files[0], 900)) is { } t) { var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(t)); using var s = File.Create(Path.Combine(dir, "12-signed-page.png")); e.Save(s); }

@@ -26,10 +26,9 @@ public static class SavedSignatures
 public class SignatureDialog : Floating
 {
     public byte[] Png; string color = "#111827"; int tab; bool keep = true; readonly Border body = new(); readonly StackPanel tabs = Ui.Row(), colors = Ui.Row();
-    readonly List<List<Ink.Dot>> strokes = []; readonly Canvas pad = new() { Background = Brushes.Transparent, Cursor = Cursors.Pen, ClipToBounds = true }; readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew(); List<Ink.Dot> now; readonly TextBox name = Ui.Field(); int font; byte[] photo;
-    static readonly string[] Fonts = ["Great Vibes", "Sacramento", "Caveat"]; static FontFamily Hand(int i) => new(new Uri("pack://application:,,,/"), "./Assets/#" + Fonts[i]);
+    readonly List<List<Ink.Dot>> strokes = []; readonly Canvas pad = new() { Background = Brushes.Transparent, Cursor = Cursors.Pen, ClipToBounds = true }; readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew(); List<Ink.Dot> now; readonly TextBox name = Ui.Field(); int font, turn; byte[] photo;
 
-    public SignatureDialog() : base(480, "Your signature")
+    public SignatureDialog() : base(600, "Your signature")
     {
         SizeToContent = SizeToContent.Height; var row = Ui.Row(Ui.Pill("Use signature", Use, true), Ui.Pill("Cancel", () => End(false))); row.HorizontalAlignment = HorizontalAlignment.Right; row.Margin = new(0, 6, -7, -7); var saved = new StackPanel(); Saved(saved);
         Panel.Child = Ui.Col(Header("Your signature", () => End(false), Icons.Of(Tools.Get("sign"), 24)), new Border { Padding = new(18, 12, 18, 16), Child = Ui.Col(saved, Ui.Dock(null, tabs, colors), body.At(0, 10, 0, 4), Ui.Toggle("Keep it for next time", keep, on => keep = on, "Encrypted, and only on this computer"), row) }); PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; End(false); } else if (e.Key == Key.Enter && e.OriginalSource is not Button) { e.Handled = true; Use(); } else if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control && tab == 0) { e.Handled = true; Undo(); } };
@@ -53,15 +52,23 @@ public class SignatureDialog : Floating
             var clear = Ui.Row(new Tap(Ui.Text("Undo", 12, "#64748B"), "Undo", Undo, null, "#F1F5F9", 7, new(8, 3, 8, 4)), new Tap(Ui.Text("Clear", 12, "#64748B"), "Clear", () => { strokes.Clear(); Redraw(); }, null, "#F1F5F9", 7, new(8, 3, 8, 4))); clear.HorizontalAlignment = HorizontalAlignment.Right; clear.VerticalAlignment = VerticalAlignment.Top; clear.Margin = new(4);
             var line = new Rectangle { Height = 1, Fill = Theme.B("#CBD5E1"), VerticalAlignment = VerticalAlignment.Bottom, Margin = new(30, 0, 30, 44), IsHitTestVisible = false }; var tip = Ui.Text("Sign here with your mouse, pen or finger", 12, "#94A3B8"); tip.HorizontalAlignment = HorizontalAlignment.Center; tip.VerticalAlignment = VerticalAlignment.Bottom; tip.Margin = new(0, 0, 0, 18); tip.IsHitTestVisible = false; body.Child = Paper(new Grid { Height = 180, Children = { line, tip, pad, clear } }, 0); Redraw();
         }
-        else if (tab == 1) { styles = new StackPanel(); body.Child = Ui.Col(Ui.Frame(name).At(0, 0, 0, 8), styles); Styles(); name.Focus(); }
+        else if (tab == 1) { styles = new() { Columns = 3 }; body.Child = Ui.Col(Ui.Frame(name).At(0, 0, 0, 8), styles); Styles(); name.Focus(); }
         else { var pic = new Grid { Height = 150 }; if (photo != null) pic.Children.Add(new Image { Source = Ui.Bitmap(photo), Margin = new(16), Stretch = Stretch.Uniform }); else { var t = Ui.Text("Sign white paper with a dark pen, take a photo and choose it here.\nThe paper is removed for you.", 13, "#64748B", false, true); t.TextAlignment = TextAlignment.Center; t.HorizontalAlignment = HorizontalAlignment.Center; pic.Children.Add(t); } var pick = Ui.Pill("Choose a photo", Pick); pick.HorizontalAlignment = HorizontalAlignment.Center; pick.Margin = new(0, 8, 0, 0); body.Child = Ui.Col(Paper(pic, 0), pick); }
     }
     static Border Paper(UIElement c, double pad) { var b = new Border { CornerRadius = new(12), Background = Brushes.White, BorderThickness = new(1), Padding = new(pad), Child = c }; b.Bd("FieldLine"); return b; }
-    StackPanel styles;
+    System.Windows.Controls.Primitives.UniformGrid styles;
+    /// <summary>Nine ways to sign the typed name. They are drawn in the background so typing never waits.</summary>
     void Styles()
     {
-        styles.Children.Clear(); for (int i = 0; i < Fonts.Length; i++) { int k = i; var t = new TextBlock { Text = name.Text.Trim() == "" ? "Your name" : name.Text, FontFamily = Hand(i), FontSize = 32, Foreground = Theme.B(name.Text.Trim() == "" ? "#CBD5E1" : color), TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center }; var b = new Tap(t, "Style " + (i + 1), () => { font = k; Styles(); }, "#FFFFFF", "#FAF8FF", 10, new(10, 2, 10, 2), null, true) { Margin = new(0, 0, 0, 6), Height = 52 }; if (i == font) { b.Box.BorderThickness = new(2); b.Box.Bd("Accent"); } styles.Children.Add(b); }
+        int me = ++turn; string n = name.Text.Trim(), show = n == "" ? "Your Name" : n, ink = n == "" ? "#CBD5E1" : color; bool fresh = styles.Children.Count != Signature.Count;
+        for (int i = 0; i < Signature.Count; i++)
+        {
+            int k = i; if (fresh) { var pic = new Image { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Height = 74 }; RenderOptions.SetBitmapScalingMode(pic, BitmapScalingMode.HighQuality); styles.Children.Add(new Tap(pic, "Signature " + (i + 1), () => { font = k; Mark(); }, "#FFFFFF", "#FAF8FF", 12, new(10, 7, 10, 7), null, true) { Margin = new(0, 0, i % 3 == 2 ? 0 : 7, 7), Tag = pic }); }
+            var im = (Image)((Tap)styles.Children[k]).Tag; Task.Run(() => { var d = Signature.Png(show, k, ink, 460); var b = d == null ? null : Ui.Bitmap(d); Dispatcher.BeginInvoke(() => { if (me == turn) im.Source = b; }); });
+        }
+        Mark();
     }
+    void Mark() { for (int i = 0; i < styles.Children.Count; i++) { var b = ((Tap)styles.Children[i]).Box; b.BorderThickness = new(i == font ? 2 : 1); b.Bd(i == font ? "Accent" : "FieldLine"); } }
     void Pick() { var d = new OpenFileDialog { Title = "Choose a photo of your signature", Filter = "Pictures|" + string.Join(";", Tools.Get("image-text").Extensions.Select(e => "*" + e)) }; if (d.ShowDialog(this) != true) return; try { photo = Ink.CutOut(d.FileName); } catch (Exception e) { Toast.Show(Runner.Explain(e)); } Tabs(); }
     void Dot(MouseEventArgs e) { var p = e.GetPosition(pad); if (now.Count > 0 && Math.Abs(now[^1].X - p.X) + Math.Abs(now[^1].Y - p.Y) < 1.2) return; now.Add(new(p.X, p.Y, clock.Elapsed.TotalMilliseconds)); if (now.Count > 1) { var a = now[^2]; pad.Children.Add(new System.Windows.Shapes.Line { X1 = a.X, Y1 = a.Y, X2 = p.X, Y2 = p.Y, Stroke = Theme.B(color), StrokeThickness = 2.6, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, IsHitTestVisible = false }); } }
     void Undo() { if (strokes.Count > 0) strokes.RemoveAt(strokes.Count - 1); Redraw(); }
@@ -73,7 +80,7 @@ public class SignatureDialog : Floating
     class Host : FrameworkElement { readonly Visual v; public Host(Visual v) { this.v = v; AddVisualChild(v); IsHitTestVisible = false; } protected override int VisualChildrenCount => 1; protected override Visual GetVisualChild(int i) => v; }
     void Use()
     {
-        Png = tab == 0 ? strokes.Count == 0 ? null : Ink.ToPng(strokes, color) : tab == 1 ? name.Text.Trim() == "" ? null : Words(name.Text.Trim(), Hand(font), 60, color) : photo; if (Png == null) { Toast.Show(tab == 0 ? "Please draw your signature first." : tab == 1 ? "Please type your name first." : "Please choose a photo first."); return; } if (keep) SavedSignatures.Add(Png); End(true);
+        Png = tab == 0 ? strokes.Count == 0 ? null : Ink.ToPng(strokes, color) : tab == 1 ? name.Text.Trim() == "" ? null : Signature.Png(name.Text.Trim(), font, color) : photo; if (Png == null) { Toast.Show(tab == 0 ? "Please draw your signature first." : tab == 1 ? name.Text.Trim() == "" ? "Please type your name first." : "Please type the name in English letters, or use Draw." : "Please choose a photo first."); return; } if (keep) SavedSignatures.Add(Png); End(true);
     }
     /// <summary>Text as a sharp, see-through picture, cut to the ink.</summary>
     public static byte[] Words(string s, FontFamily f, double size, string color)
@@ -82,7 +89,7 @@ public class SignatureDialog : Floating
         var r = new RenderTargetBitmap((int)Math.Ceiling((b.Width + 4) * k), (int)Math.Ceiling((b.Height + 4) * k), 96, 96, PixelFormats.Pbgra32); r.Render(v); return Encode(r);
     }
     static byte[] Encode(BitmapSource b) { var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(b)); var m = new MemoryStream(); e.Save(m); return m.ToArray(); }
-    public void Sample(int t) { if (t == 0) { strokes.Clear(); strokes.Add([.. Demo(1)]); } else name.Text = "Wanjiku Kamau"; color = "#1D4ED8"; tab = t; Tabs(); }
+    public void Sample(int t) { if (t == 0) { strokes.Clear(); strokes.Add([.. Demo(1)]); } else name.Text = "Wanjiku Kamau"; color = t == 1 ? "#111827" : "#1D4ED8"; tab = t; Tabs(); }
     public static IEnumerable<Ink.Dot> Demo(double k) => Enumerable.Range(0, 90).Select(i => new Ink.Dot((60 + i * 3.2 + 12 * Math.Sin(i / 3.0)) * k, (92 + Math.Sin(i / 4.0) * (38 - i * .28)) * k, i * (i % 20 < 10 ? 9 : 16)));
 }
 
@@ -119,7 +126,7 @@ public class SignWindow : Floating
         }
         catch (Exception e) { Log.Write(e); Toast.Show("This page could not be shown."); }
     }
-    void AddSignature() { var png = new SignatureDialog().Get(); if (png != null) Add(png, 190, 70); }
+    void AddSignature() { var png = new SignatureDialog().Get(); if (png != null) Add(png, 200, 84); }
     void AddText() { var t = Dialogs.Ask("Add text", "Name, initials or other words", ""); if (!string.IsNullOrWhiteSpace(t)) Words(t.Trim()); }
     void Words(string s) { var p = SignatureDialog.Words(s, new FontFamily("Arial"), 40, "#111827"); if (p != null) Add(p, 320, 13); }
     void Add(byte[] png, double maxW, double maxH)
