@@ -6,7 +6,7 @@
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Icon Id="Panda.ico" SourceFile="installer/panda.ico" />
     <Property Id="ARPPRODUCTICON" Value="Panda.ico" /><Property Id="ARPURLINFOABOUT" Value="https://imagetotextonline.co.ke" /><Property Id="ARPNOMODIFY" Value="1" />
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open the launcher and get my panda" /><Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" /><Property Id="LAUNCHAFTER" Secure="yes" />
+    <Property Id="LAUNCHAFTER" Secure="yes" />
     <StandardDirectory Id="LocalAppDataFolder"><Directory Id="Programs" Name="Programs"><Directory Id="INSTALLFOLDER" Name="ImageToTextPanda Launcher" /></Directory></StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" /><StandardDirectory Id="DesktopFolder" />
     <Feature Id="Launcher" Title="ImageToText Panda Launcher">
@@ -30,7 +30,7 @@
       <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" /><TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="15" /><TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="11" Bold="yes" /><Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
       <DialogRef Id="ErrorDlg" /><DialogRef Id="FatalError" /><DialogRef Id="FilesInUse" /><DialogRef Id="MsiRMFilesInUse" /><DialogRef Id="PrepareDlg" /><DialogRef Id="ProgressDlg" /><DialogRef Id="ResumeDlg" /><DialogRef Id="UserExit" /><DialogRef Id="ExitDialog" /><DialogRef Id="WelcomeDlg" />
       <Publish Dialog="WelcomeDlg" Control="Next" Event="EndDialog" Value="Return" Condition="NOT Installed" />
-      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" /><Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="OpenLauncher" Order="1" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" /><Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="OpenLauncher" Order="1" Condition="NOT Installed" />
       <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" /><Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" /><Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" /><Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" /><Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Condition="Installed" />
     </UI>
     <UIRef Id="WixUI_Common" />
