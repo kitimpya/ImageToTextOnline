@@ -2,7 +2,7 @@ name: Build PandaSetup
 on:
   workflow_dispatch:
   push:
-    paths-ignore: ["web/**", "Dockerfile", ".dockerignore", "package.json", "**.md"]
+    paths-ignore: ["film/**", ".github/workflows/film.yml", "web/**", "Dockerfile", ".dockerignore", "package.json", "**.md"]
 permissions: { contents: read }
 jobs:
   build:

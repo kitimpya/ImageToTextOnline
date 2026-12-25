@@ -1,0 +1,14 @@
+name: Film the how-to video
+on: { push: { paths: ["film/**"] }, workflow_dispatch: {} }
+permissions: { contents: read, actions: read }
+jobs:
+  film:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: ./film/probe.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: film, path: "probe.*" }
