@@ -1,6 +1,6 @@
 // Writes every public page from tools.json, names.json and guides.json. Run: node web/build/build.mjs
 import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
-const here = f => fileURLToPath(new URL(f, import.meta.url)), J = f => JSON.parse(fs.readFileSync(here(f), 'utf8')), out = (f, s) => fs.writeFileSync(here('../public/' + f), s);
+const here = f => fileURLToPath(new URL(f, import.meta.url)), J = f => JSON.parse(fs.readFileSync(here(f), 'utf8')), HOME = 'https://imagetotextonline.hcode.site', out = (f, s) => fs.writeFileSync(here('../public/' + f), s.replaceAll('{{site}}', HOME).replaceAll('{{support}}', '<!--support-->'));   // the server swaps in SITE_URL and SUPPORT_EMAIL
 const T = J('tools.json'), N = J('names.json'), G = J('guides.json'); const FAQ = J('faq.json');
 const e = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const i = (n, c = '', s = 40) => `<img class="${c}" src="/img/i/${n}.svg" width="${s}" height="${s}" alt="">`, t = (n, s = 44, lazy = true) => `<img src="/img/t/${n}.svg" width="${s}" height="${s}" alt=""${lazy ? ' loading="lazy"' : ''}>`;
@@ -60,4 +60,4 @@ for (const [s, g] of Object.entries(G)) out(`guides/${s}.html`, page({ u: '/guid
 const small = (f, title, main, robots = true) => out(f + '.html', page({ u: '/' + f, title, d: title, cls: 'plain', bar: false, body: main }).replace('<link rel="canonical"', robots ? '<link rel="canonical"' : '<meta name="robots" content="noindex"><link rel="canonical"'));
 small('find-my-download', 'Find my download | ImageToText Panda', part('find'), false); small('thank-you', 'Your order | ImageToText Panda', part('thanks'), false); small('404', 'Page not found | ImageToText Panda', part('404'), false); small('message', 'ImageToText Panda', part('message'), false); small('privacy', 'Privacy policy | ImageToText Panda', part('privacy'));
 const urls = ['/', '/tools', ...Object.keys(T).map(s => '/' + s), '/guides', ...Object.keys(G).map(s => '/guides/' + s), '/privacy'];
-out('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>{{site}}${u}</loc><lastmod>2026-12-25</lastmod></url>`).join('\n')}\n</urlset>\n`); console.log(urls.length + ' pages');
+out('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>{{site}}${u}</loc><lastmod>2026-12-25</lastmod></url>`).join('\n')}\n</urlset>\n`); out('robots.txt', 'User-agent: *\nDisallow: /thank-you\nDisallow: /download?\nSitemap: {{site}}/sitemap.xml\n'); console.log(urls.length + ' pages');

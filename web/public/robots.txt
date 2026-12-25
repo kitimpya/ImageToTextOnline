@@ -1,4 +1,4 @@
 User-agent: *
 Disallow: /thank-you
-Disallow: /download
-Sitemap: {{site}}/sitemap.xml
+Disallow: /download?
+Sitemap: https://imagetotextonline.hcode.site/sitemap.xml

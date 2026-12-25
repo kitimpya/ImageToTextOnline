@@ -8,7 +8,7 @@ $$('input[name=currency]').forEach(i => i.addEventListener('change', () => { cur
 
 async function send(form, url, body) {
   const b = $('button[type=submit]', form), o = $('.oops', form), was = b.innerHTML; o.hidden = true; b.disabled = true; b.textContent = 'One moment…';
-  try { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'That did not work. Please try again.'); return j; }
+  try { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ([404, 405].includes(r.status) ? 'Buying is not open yet. Please try again a little later.' : '') || 'That did not work. Please try again.'); return j; }
   catch (e) { o.textContent = e instanceof TypeError ? 'You seem to be offline. Check your connection and try again.' : e.message; o.hidden = false; b.innerHTML = was; b.disabled = false; price(); return null; }
 }
 $$('[data-buy]').forEach(f => f.addEventListener('submit', async e => { e.preventDefault(); const q = new URLSearchParams(location.search), j = await send(f, '/api/checkout', { email: f.email.value, currency, source: q.get('utm_source') || document.referrer }); if (j?.url) location.href = j.url; }));
