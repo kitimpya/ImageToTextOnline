@@ -28,11 +28,15 @@ public static class Clicked
     }
     public static void Stop() { loop?.BeginInvokeShutdown(DispatcherPriority.Normal); loop = null; Last = null; }
 
+    public static bool IsBrowser(uint pid)
+    {
+        lock (known) { if (known.TryGetValue(pid, out var yes)) return yes; if (known.Count > 200) known.Clear(); try { using var x = Process.GetProcessById((int)pid); yes = Browsers.Contains(x.ProcessName); } catch (ArgumentException) { } return known[pid] = yes; }
+    }
     static void Look(Native.POINT p)
     {
         try
         {
-            GetWindowThreadProcessId(WindowFromPoint(p), out var pid); bool yes; lock (known) if (!known.TryGetValue(pid, out yes)) { if (known.Count > 200) known.Clear(); try { using var x = Process.GetProcessById((int)pid); yes = Browsers.Contains(x.ProcessName); } catch (ArgumentException) { } known[pid] = yes; } if (!yes) return; int me = Interlocked.Increment(ref turn);
+            GetWindowThreadProcessId(WindowFromPoint(p), out var pid); if (!IsBrowser(pid)) return; int me = Interlocked.Increment(ref turn);
             // browsers wake their screen-reader support on the first question, so ask again if the first answer is empty
             foreach (int wait in new[] { 0, 250, 700, 1500 }) { if (wait > 0) Thread.Sleep(wait); if (me != Volatile.Read(ref turn)) return; if (Read(p) is { } h) { copied = Native.GetClipboardSequenceNumber(); fromCopy = null; Last = h; Changed?.Invoke(); return; } }
         }

@@ -11,7 +11,12 @@ public static class Controller
     public static List<string> Files = []; public static MoreToolsWindow More; static ResultWindow result; static CancellationTokenSource cancel; static bool busy; public static bool Busy => busy || Picker.Busy;
     /// <summary>The files Explorer is still telling us about. A quick click on a tool waits for them.</summary>
     public static Task<List<string>> Pending;
-    public static void SetFiles(IEnumerable<string> f) { Pending = null; Files = [.. f.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase)]; More?.FilesChanged(); if (Files.Any(Tools.Get("image-text").Accepts)) Ocr.Warm(); }
+    public static void SetFiles(IEnumerable<string> f) { Pending = null; if (Text != null) { Text = null; PandaWindow.Me.Refresh(); } Files = [.. f.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase)]; More?.FilesChanged(); if (Files.Any(Tools.Get("image-text").Accepts)) Ocr.Warm(); }
+    /// <summary>Text highlighted in a browser, ready to become a file. Choosing files clears it.</summary>
+    public static string Text; public static Task<string> PendingText;
+    public static void SetText(string s) { bool had = Text != null; Text = s; if (s != null) { Files = []; Pending = null; } else if (!had) return; More?.FilesChanged(); PandaWindow.Me.Refresh(); }
+    /// <summary>A file name from the first words of the text.</summary>
+    public static string NameOf(string s) { var n = System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(s.Length > 300 ? s[..300] : s, @"[<>:""/\\|?*\x00-\x1F]", " "), @"\s+", " ").Trim(' ', '.', ',', ';'); if (n.Length > 48) { int cut = n.LastIndexOf(' ', 48); n = n[..(cut > 15 ? cut : 48)].Trim(' ', '.', ',', ';'); } return n == "" ? "Highlighted text" : n; }
     public static List<string> Dropped(IDataObject d) { if (d.GetData(DataFormats.FileDrop) is not string[] a) return []; var f = a.Where(File.Exists).ToList(); if (f.Count < a.Length) Toast.Show("Folders are skipped. Please choose the files inside them."); return f; }
 
     public static void OpenMore() { result?.Dismiss(); result = null; var m = new MoreToolsWindow(); More = m; m.Closed += (_, _) => { if (More == m) { More = null; PandaWindow.Me.Glow(false); } }; PandaWindow.Me.ReleaseEscape(); More.Beside(154, 560); More.Activate(); }
@@ -33,7 +38,9 @@ public static class Controller
         if (Picker.Busy) return; if (busy) { Toast.Show("Please wait for the current conversion to finish."); return; } Speed.Click(t.Name);
         try
         {
-            if (files == null && Pending is { } wait && t.Input is not (InputKind.QrForm or InputKind.OnlineSearch)) { Pending = null; SetFiles(await wait); } var use = files ?? Files; var job = new ConvertJob { Tool = t };
+            if (files == null && Pending is { } wait && t.Input is not (InputKind.QrForm or InputKind.OnlineSearch)) { Pending = null; SetFiles(await wait); } if (files == null && PendingText is { } soon && t.Input is InputKind.FilesOrText or InputKind.QrForm) { PendingText = null; if (await soon is { } words) SetText(words); }
+            var use = files ?? Files; var job = new ConvertJob { Tool = t };
+            if (files == null && Text is { } text && (t.Input == InputKind.FilesOrText || t.Input == InputKind.QrForm && text.Length <= 1200)) { SetText(null); CloseMoreUnlessPinned(); job.Text = text; job.Options["name"] = NameOf(text); if (t.Input == InputKind.QrForm) job.Options["type"] = "text"; await Run(job); return; }
             if (t.Input == InputKind.OnlineSearch) { PandaWindow.Me.Close_(); ImageSearchWindow.Open(); return; }
             if (t.Input == InputKind.QrForm) use = [];
             else if (use.Count > 0 && !use.All(t.Accepts)) { CloseMoreUnlessPinned(); Show().Message(t, "This tool needs a different file", $"{t.Name} works with {t.FormatsText} files.", () => Pick(t)); return; }

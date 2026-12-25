@@ -11,7 +11,7 @@ ImageToText Panda converts, signs and translates files on your own computer. It 
 - **Error log.** A small log helps with fixing problems. It can contain error messages and file locations. It is never sent anywhere.
 
 ## What the app reads
-When you click the panda, the app reads which files are selected in File Explorer or on the desktop, so it can convert them. It reads the clipboard only when you paste, use Capture Screen, drag a picture onto the panda or open Download Image.
+When you click the panda, the app reads which files are selected in File Explorer or on the desktop, so it can convert them. If a web browser is in front, it also reads the text you have highlighted on the page, so it can turn it into a file. On some pages it does this by copying the text for a moment, and then puts back what was on your clipboard. The text stays on your computer. It reads the clipboard only when you paste, use Capture Screen, drag a picture onto the panda or open Download Image.
 
 When you click a picture in your web browser, the app notes the address of that picture and its page, so Download Image can offer it. It keeps only the last one, in memory, until you close the app, and never sends it to us. It does not look at clicks in other programs. You can turn this off in Settings, under Privacy.
 

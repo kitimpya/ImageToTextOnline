@@ -7,7 +7,7 @@ public class Settings
 {
     public List<string> Favourites { get; set; } = []; public Dictionary<string, int> Used { get; set; } = []; public List<string> Recent { get; set; } = [];
     public string[] Wheel { get; set; } = ["image-text", "jpg-word", "pdf-text"]; public double? X { get; set; } public double? Y { get; set; }
-    public string Theme { get; set; } = "system"; public string OutputFolder { get; set; } public string PictureFolder { get; set; } public bool NoticeClicks { get; set; } = true; public string Reading { get; set; } = "auto"; public string From { get; set; } = "en"; public string To { get; set; } = "sw";
+    public string Theme { get; set; } = "system"; public string OutputFolder { get; set; } public string PictureFolder { get; set; } public bool NoticeClicks { get; set; } = true; public bool Parked { get; set; } public string Reading { get; set; } = "auto"; public string From { get; set; } = "en"; public string To { get; set; } = "sw";
     public string Sort { get; set; } = "Alphabetical"; public string HotKey { get; set; } = "Ctrl+Alt+P"; public Dictionary<string, string> Shortcuts { get; set; } = [];
     public bool HistoryOn { get; set; } = true; public List<HistoryItem> History { get; set; } = []; public double Size { get; set; } = 76; public int Dpi { get; set; } = 200; public bool Welcomed { get; set; }
 

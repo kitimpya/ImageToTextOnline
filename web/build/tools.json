@@ -1494,11 +1494,12 @@
   "out": "Text.pdf",
   "show": "Notice to tenants\nWater will be off on Friday from nine to noon.",
   "how": [
-   "Click the panda, open More Tools and choose Text to PDF.",
-   "Type, paste or choose a text file.",
-   "Click Create and open your PDF."
+   "Highlight the text on any page in your browser.",
+   "Click the panda and choose Text to PDF.",
+   "Open your PDF. With nothing highlighted, you can type, paste or choose a text file."
   ],
   "get": [
+   "Turns text you highlight in your browser into a PDF",
    "Makes neat A4 pages with proper margins",
    "Handles long text over many pages",
    "Reads .txt, .md and .log files",
@@ -1549,11 +1550,12 @@
   "out": "Notes.docx",
   "show": "Agenda\n1. Money\n2. Repairs\n3. Next meeting",
   "how": [
-   "Click the panda, open More Tools and choose Text to Word.",
-   "Paste your text, or choose a text file.",
-   "Click Create and open it in Word."
+   "Highlight the text on any page in your browser.",
+   "Click the panda and choose Text to Word.",
+   "Open your Word file. With nothing highlighted, you can type, paste or choose a text file."
   ],
   "get": [
+   "Turns text you highlight in your browser into a Word file",
    "Turns blank lines into real paragraph breaks",
    "Reads old Windows text files as well as UTF-8",
    "Makes a normal .docx file with nothing locked",

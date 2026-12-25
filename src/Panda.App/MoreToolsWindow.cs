@@ -44,6 +44,11 @@ public class MoreToolsWindow : Floating
     void FileCard()
     {
         var f = Controller.Files; fileCard.BorderThickness = new(0); fileCard.Padding = new(8);
+        if (Controller.Text is { } words)
+        {
+            fileCard.Bg("LightPurple"); int n = words.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length; var line = Ui.Text(System.Text.RegularExpressions.Regex.Replace(words.Length > 200 ? words[..200] : words, @"\s+", " "), 12, "Sub"); line.TextTrimming = TextTrimming.CharacterEllipsis; var w = Ui.Col(Ui.Text("Highlighted text", 14, "Text", true), line.At(0, 1)); w.VerticalAlignment = VerticalAlignment.Center; w.Margin = new(12, 0, 6, 0);
+            fileCard.Child = Ui.Dock(new Border { Width = 42, Height = 42, Child = Icons.Of(Tools.Get("text-word"), 34) }, w, Ui.Row(Ui.Text(n == 1 ? "1 word" : $"{n:N0} words", 12, "Sub").At(0, 4, 4), Ui.IconButton(I.Close, "Remove the text", () => Controller.SetText(null), 11))); return;
+        }
         if (f.Count == 0)
         {
             fileCard.Bg("Grey"); Tap B(string t, Action a) => new(Ui.Text(t, 12, "Accent", true), t, a, "Field", "Hover", 8, new(10, 4, 10, 5)) { Margin = new(3, 0, 3, 0) };
@@ -62,7 +67,7 @@ public class MoreToolsWindow : Floating
 
     void Suggest()
     {
-        var (title, tools) = Tools.Suggest(Controller.Files, Settings.Now.MostUsed); var g = new UniformGrid { Rows = 1, Columns = 3, Margin = new(-4, 6, -4, 0) };
+        var (title, tools) = Tools.Suggest(Controller.Files, Settings.Now.MostUsed); if (Controller.Text != null) (title, tools) = ("Turn this text into", [Tools.Get("text-pdf"), Tools.Get("text-word"), Tools.Get("text-image")]); var g = new UniformGrid { Rows = 1, Columns = 3, Margin = new(-4, 6, -4, 0) };
         foreach (var t in tools) { var ic = Icons.Of(t, 34); var n = Ui.Text(t.Name, 12.5, "Text", true); n.HorizontalAlignment = HorizontalAlignment.Center; var p = Theme.Pastel(t.Color); g.Children.Add(new Tap(Ui.Col(ic, n.At(0, 5)), t.Name, () => Controller.Launch(t), p, p, 12, new(6, 9, 6, 9), t.Description) { Margin = new(4, 0, 4, 0), Zoom = ic }); }
         suggest.Child = Ui.Col(Ui.Text(title, 15, "Text", true), g); Ui.Anim(suggest, OpacityProperty, 1, 200, 0);
     }
@@ -81,7 +86,7 @@ public class MoreToolsWindow : Floating
         int Recent(ToolDef t) { int i = s.Recent.IndexOf(t.Id); return i < 0 ? 999 : i; } bool Fits(ToolDef t) => Controller.Files.Count > 0 && t.Compatible(Controller.Files);
         if (!q) { l = cat switch { "All" => l, "Favourites" => l.Where(t => s.Favourites.Contains(t.Id)), "Recently Used" => l.Where(t => s.Recent.Contains(t.Id)).OrderBy(Recent), _ => l.Where(t => t.Categories.Contains(cat)) }; l = s.Sort switch { "Most Used" => l.OrderByDescending(t => s.Used.GetValueOrDefault(t.Id)), "Recently Used" => l.OrderBy(Recent), "Favourites" => l.OrderByDescending(t => s.Favourites.Contains(t.Id)), "Compatible Tools" => l.OrderByDescending(Fits), _ => l }; }
         shown = [.. l]; cards.Clear(); grid.Children.Clear(); pick = -1; gridTitle.Text = q ? shown.Count == 0 ? "No tools found" : "Search results" : cat == "All" ? "All Tools" : cat == "Favourites" && shown.Count == 0 ? "Tap a star to add favourites" : cat == "Recently Used" && shown.Count == 0 ? "Nothing used yet" : cat;
-        foreach (var t in shown) { var c = Card(t); if (Controller.Files.Count > 0 && t.Input is not (InputKind.QrForm or InputKind.OnlineSearch) && !Fits(t)) c.Opacity = .55; cards.Add(c); grid.Children.Add(c); } if (q && shown.Count > 0) Highlight(0);
+        foreach (var t in shown) { var c = Card(t); if (Controller.Text != null && t.Input is not (InputKind.FilesOrText or InputKind.QrForm or InputKind.OnlineSearch)) c.Opacity = .55; if (Controller.Files.Count > 0 && t.Input is not (InputKind.QrForm or InputKind.OnlineSearch) && !Fits(t)) c.Opacity = .55; cards.Add(c); grid.Children.Add(c); } if (q && shown.Count > 0) Highlight(0);
     }
     Tap Card(ToolDef t)
     {

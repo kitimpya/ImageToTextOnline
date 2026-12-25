@@ -30,7 +30,7 @@ public class PandaWindow : Window
         AutomationProperties.SetName(hub, "Panda. Click to open the tools"); Canvas.SetLeft(hub, Half - Hub); Canvas.SetTop(hub, Half - Hub); root.Children.Add(hub);
         hub.MouseLeftButtonDown += Down; hub.MouseMove += Move; hub.MouseLeftButtonUp += Up; hub.MouseRightButtonUp += (_, e) => { e.Handled = true; App.ShowTrayMenu(); }; hub.MouseEnter += (_, _) => { if (!IsOpen) { Ui.Scale(hub, Idle * 1.08, 140); LookAround(); } }; hub.MouseLeave += (_, _) => { if (!IsOpen) Ui.Scale(hub, Idle, 140); };
         AllowDrop = true; DragEnter += (_, e) => { if (e.Data.GetDataPresent(DataFormats.FileDrop) && !Online(e.Data)) _ = Open(false); }; DragOver += (_, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) || Online(e.Data) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
-        Drop += (_, e) => { if (Online(e.Data) && Clicked.From(e.Data) is { } web) { Close_(); ImageSearchWindow.Open(null, web); return; } if (Controller.Dropped(e.Data) is { Count: > 0 } f) { Controller.SetFiles(f); var hit = (e.OriginalSource as FrameworkElement)?.Tag as string; if (hit is not null and not "more") { Close_(); Controller.Launch(Tools.Get(hit)); } else { _ = Open(false); ShowMore(); } } };
+        Drop += (_, e) => { if (Online(e.Data) && Clicked.From(e.Data) is { } web) { Close_(); ImageSearchWindow.Open(null, web); return; } if (!e.Data.GetDataPresent(DataFormats.FileDrop) && Highlight.From(e.Data) is { } words) { _ = Open(false); Controller.SetText(words); return; } if (Controller.Dropped(e.Data) is { Count: > 0 } f) { Controller.SetFiles(f); var hit = (e.OriginalSource as FrameworkElement)?.Tag as string; if (hit is not null and not "more") { Close_(); Controller.Launch(Tools.Get(hit)); } else { _ = Open(false); ShowMore(); } } };
         SourceInitialized += (_, _) => { Native.ToolWindow(this, true); HotKeys.Init(this); }; Loaded += (_, _) => Restore(); DpiChanged += (_, _) => Dispatcher.BeginInvoke(Reposition, DispatcherPriority.Loaded);
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) }; t.Tick += (_, _) => { bool hide = hiddenByUser || Native.FullScreenApp(); if (hide == IsVisible) { if (hide) Hide(); else { Show(); Reposition(); } } else if (IsVisible) Native.Raise(this); }; t.Start();
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(() => Snap(false));
@@ -62,16 +62,19 @@ public class PandaWindow : Window
     // ---------- menu ----------
     (double, double)? home;
     /// <summary>True for a picture dragged out of a browser.</summary>
-    static bool Online(IDataObject d) => d.GetDataPresent(DataFormats.Html) || d.GetDataPresent("UniformResourceLocatorW") || d.GetDataPresent("text/x-moz-url");
+    static bool Online(IDataObject d) => d.GetDataPresent(DataFormats.Html) || d.GetDataPresent("UniformResourceLocatorW") || d.GetDataPresent("text/x-moz-url") || d.GetDataPresent(DataFormats.UnicodeText);
     public async Task Open(bool detect, Task<List<string>> selection = null)
     {
         if (hiddenByUser) SetHidden(false);
         if (!IsOpen)
         {
-            IsOpen = true; home = Centre; Snap(true); if (home == Centre) home = null; Refresh(); wheel.Visibility = Visibility.Visible; Ui.Anim(wheel, OpacityProperty, 1, 110, 0); foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) Ui.Anim(wheelScale, p, 1, 130, .8); Ui.Scale(hub, 1, 130); Native.WatchClicks(Outside); WatchEscape();
+            IsOpen = true; if (detect) Controller.SetText(null); home = Centre; Snap(true); if (home == Centre) home = null; Refresh(); wheel.Visibility = Visibility.Visible; Ui.Anim(wheel, OpacityProperty, 1, 110, 0); foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) Ui.Anim(wheelScale, p, 1, 130, .8); Ui.Scale(hub, 1, 130); Native.WatchClicks(Outside); WatchEscape();
         }
-        if (!detect) return; var p2 = Controller.Pending = selection ?? ShellSelection.GetAsync(); var got = await p2; if (Controller.Pending == p2) Controller.SetFiles(got);
+        if (!detect) return; Text = Controller.PendingText = Highlight.Get(); _ = ShowText(Text); var p2 = Controller.Pending = selection ?? ShellSelection.GetAsync(); var got = await p2; if (Controller.Pending == p2) { if (Controller.Text == null) Controller.SetFiles(got); else Controller.Pending = null; }
     }
+    Task<string> Text;
+    /// <summary>When text is highlighted in the browser, the circle turns into its PDF, Word and picture tools.</summary>
+    async Task ShowText(Task<string> t) { try { var s = await t; if (Controller.PendingText != t) return; Controller.PendingText = null; if (s != null && IsOpen) Controller.SetText(s); } catch (Exception e) { Log.Write(e); } }
     void Outside() { if (Controller.More is { Pinned: true }) { Controller.RefreshSelectionSoon(); return; } Close_(); }
     public void Close_()
     {
@@ -83,7 +86,9 @@ public class PandaWindow : Window
     public void ShowMore() { if (Controller.More != null) { Controller.CloseMore(); return; } Glow(true); Controller.OpenMore(); }
     public void Glow(bool on) { if (moreGlow != null) Ui.Anim(moreGlow, OpacityProperty, on ? 1 : 0, 160); }
     public void Resize() => Ui.Scale(hub, IsOpen ? 1 : Idle, 160);
-    public void SetHidden(bool h) { hiddenByUser = h; if (h) { Close_(); Hide(); } else { Show(); Reposition(); } }
+    public void SetHidden(bool h) { hiddenByUser = h; if (h) { Close_(); Hide(); } else { TaskbarHome.Leave(); Show(); Reposition(); } }
+    /// <summary>The X sends the panda to the taskbar. Closing him there ends the app.</summary>
+    public void Park() { SetHidden(true); TaskbarHome.Go(); if (Settings.Now.Parked) return; Settings.Now.Parked = true; Settings.Now.Save(); Toast.Show("I am on your taskbar. Click me there to come back, or right-click and choose Close window to close me completely."); }
     public bool HiddenByUser => hiddenByUser;
     public void Working(bool on)
     {
@@ -134,20 +139,22 @@ public class PandaWindow : Window
         if (slot == 3) AddClose();
         var icon = new Border { Width = 50, Height = 50, IsHitTestVisible = false }; var text = new StackPanel { Width = 108, IsHitTestVisible = false }; wheel.Children.Add(Put(icon, Half + ix - 25, Half + iy - 25)); wheel.Children.Add(Put(text, Half + tx - 54, Half + ty - 19)); parts.Add((p, text, icon, slot));
         p.MouseEnter += (_, _) => { Ui.Anim(p, OpacityProperty, .8, 120); Ui.Scale(icon, 1.12, 140); Ui.Scale(text, 1.04, 140); }; p.MouseLeave += (_, _) => { Ui.Anim(p, OpacityProperty, 1, 140); Ui.Scale(icon, 1, 140); Ui.Scale(text, 1, 140); };
-        p.MouseLeftButtonUp += (_, e) => { e.Handled = true; Ui.Scale(icon, 1, 100); if (slot == 3) { ShowMore(); return; } var t = Tools.Get(Settings.Now.Wheel[slot]); Close_(); Controller.Launch(t); };
+        p.MouseLeftButtonUp += (_, e) => { e.Handled = true; Ui.Scale(icon, 1, 100); if (slot == 3) { ShowMore(); return; } var t = Tools.Get((string)p.Tag); Close_(); Controller.Launch(t); };
         p.MouseRightButtonUp += (_, e) => { e.Handled = true; App.ShowTrayMenu(); };
     }
-    /// <summary>A round X on the rim that closes the whole app. It stays easy to find again in the Start menu.</summary>
+    /// <summary>A round X on the rim that sends the panda to the taskbar.</summary>
     void AddClose()
     {
-        var x = Ui.Glyph(I.Close, 10, "#475569"); x.StrokeThickness = 2.2; var c = new Border { Width = 30, Height = 30, CornerRadius = new(15), Background = Brushes.White, BorderBrush = Theme.B("#E3E6F0"), BorderThickness = new(1), Cursor = Cursors.Hand, Child = x, ToolTip = "Close the app", Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 1, Direction = 270, Opacity = .25 } }; AutomationProperties.SetName(c, "Close the app");
-        c.MouseEnter += (_, _) => { c.Background = Theme.B("#EF4444"); x.Stroke = Brushes.White; Ui.Scale(c, 1.12, 120); }; c.MouseLeave += (_, _) => { c.Background = Brushes.White; x.Stroke = Theme.B("#475569"); Ui.Scale(c, 1, 120); }; c.MouseLeftButtonUp += (_, e) => { e.Handled = true; App.Quit(); }; wheel.Children.Add(Put(c, Half + 113 - 15, Half - 113 - 15));
+        var x = Ui.Glyph(I.Close, 10, "#475569"); x.StrokeThickness = 2.2; var c = new Border { Width = 30, Height = 30, CornerRadius = new(15), Background = Brushes.White, BorderBrush = Theme.B("#E3E6F0"), BorderThickness = new(1), Cursor = Cursors.Hand, Child = x, ToolTip = "Move to the taskbar", Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 1, Direction = 270, Opacity = .25 } }; AutomationProperties.SetName(c, "Move to the taskbar");
+        c.MouseEnter += (_, _) => { c.Background = Theme.B("#EF4444"); x.Stroke = Brushes.White; Ui.Scale(c, 1.12, 120); }; c.MouseLeave += (_, _) => { c.Background = Brushes.White; x.Stroke = Theme.B("#475569"); Ui.Scale(c, 1, 120); }; c.MouseLeftButtonUp += (_, e) => { e.Handled = true; Park(); }; wheel.Children.Add(Put(c, Half + 113 - 15, Half - 113 - 15));
     }
+    /// <summary>What the circle offers while text is highlighted in a browser.</summary>
+    static readonly string[] ForText = ["text-pdf", "text-word", "text-image"];
     public void Refresh()
     {
         foreach (var (shape, text, icon, slot) in parts)
         {
-            var t = slot < 3 ? Tools.Get(Settings.Now.Wheel[slot]) : null; string name = t?.Name ?? "More Tools"; shape.Tag = t?.Id ?? "more"; AutomationProperties.SetName(shape, name); shape.ToolTip = t?.Description ?? $"See all {Tools.All.Count} tools";
+            var t = slot < 3 ? Tools.Get((Controller.Text != null ? ForText : Settings.Now.Wheel)[slot]) : null; string name = t?.Name ?? "More Tools"; shape.Tag = t?.Id ?? "more"; AutomationProperties.SetName(shape, name); shape.ToolTip = t?.Description ?? $"See all {Tools.All.Count} tools";
             icon.Child = t == null ? Icons.Of("grid", Tools.Purple, 46) : Icons.Of(t.Id == "pdf-text" ? "pdftext" : t.Icon, t.Color, 50); text.Children.Clear();
             var w = name.Split(' '); var l1 = w[0]; int i = 1; while (i < w.Length - 1 && (l1 + " " + w[i]).Length <= 11) l1 += " " + w[i++]; string l2 = string.Join(" ", w.Skip(i)); double size = Math.Max(l1.Length, l2.Length) > 11 ? 13 : 16.5;
             foreach (var l in new[] { l1, l2 }) if (l != "") { var tb = Ui.Text(l, size, "#0F1117"); tb.FontWeight = FontWeights.ExtraBold; tb.HorizontalAlignment = HorizontalAlignment.Center; tb.LineHeight = size * 1.12; tb.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; text.Children.Add(tb); }

@@ -52,9 +52,11 @@ public partial class App : Application
     public static void ShowTrayMenu()
     {
         PandaWindow.Me.Close_(); bool hidden = PandaWindow.Me.HiddenByUser;
-        Tray.Menu(Native.Handle(PandaWindow.Me), [("Open", false, () => _ = PandaWindow.Me.Open(true)), ("History", false, Dialogs.ShowHistory), ("Settings", false, Dialogs.ShowSettings), ("-", false, null), (hidden ? "Show panda" : "Hide panda", false, () => PandaWindow.Me.SetHidden(!hidden)), ("Start with Windows" + (Native.Store ? "…" : ""), !Native.Store && StartsWithWindows, () => { if (Native.Store) Native.Open("ms-settings:startupapps"); else StartsWithWindows = !StartsWithWindows; }), .. File.Exists(Launcher) ? new (string, bool, Action)[] { ("Check for updates", false, () => Native.Open(Launcher)) } : [], ("-", false, null), ("Close the app", false, Quit)]);
+        Tray.Menu(Native.Handle(PandaWindow.Me), [("Open", false, () => _ = PandaWindow.Me.Open(true)), ("History", false, Dialogs.ShowHistory), ("Settings", false, Dialogs.ShowSettings), ("-", false, null), (hidden ? "Show panda" : "Move to the taskbar", false, () => { if (hidden) PandaWindow.Me.SetHidden(false); else PandaWindow.Me.Park(); }), ("Start with Windows" + (Native.Store ? "…" : ""), !Native.Store && StartsWithWindows, () => { if (Native.Store) Native.Open("ms-settings:startupapps"); else StartsWithWindows = !StartsWithWindows; }), .. File.Exists(Launcher) ? new (string, bool, Action)[] { ("Check for updates", false, () => Native.Open(Launcher)) } : [], ("-", false, null), ("Close completely", false, Quit)]);
     }
-    public static void Quit() { Tray.Remove(); Native.StopWatching(); Current.Shutdown(); }
+    public static int Code;
+    /// <summary>Ends the app completely. Nothing keeps running in the background.</summary>
+    public static void Quit() { Tray.Remove(); Native.StopWatching(); Clicked.Stop(); Current.Shutdown(Code); }
 
     public static bool Testing; static DispatcherTimer rest;
     /// <summary>After a quiet minute, memory that is no longer needed goes back to Windows. What the next click needs stays ready.</summary>
@@ -120,6 +122,16 @@ public partial class App : Application
                 var r = await Runner.RunAsync(new ConvertJob { Tool = Tools.Get("text-pdf"), Text = "Rental agreement\n\nThe tenant agrees to pay the rent on the first day of every month.\nThe landlord agrees to keep the house in good repair.\n\n\n\nTenant signature:\n\n\n\nDate:", OutputFolder = Path.GetFullPath(dir), Options = { ["name"] = "Agreement" } }); SignWindow.Open(r.Files[0]); await Task.Delay(1500); var w = Windows.OfType<SignWindow>().First(); w.Sample(); await Task.Delay(600); Shot(w, "11-sign"); var o = await Runner.RunAsync(new ConvertJob { Tool = Tools.Get("sign"), Files = [r.Files[0]], Extra = w.Stamps(), OutputFolder = Path.GetFullPath(dir) }); w.Close(); if ((await Thumbs.Get(o.Files[0], 900)) is { } t) { var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(t)); using var s = File.Create(Path.Combine(dir, "12-signed-page.png")); e.Save(s); }
                 var pad = new SignatureDialog(); pad.Show(); pad.Sample(0); await Task.Delay(500); Shot(pad, "13-draw"); pad.Sample(1); await Task.Delay(400); Shot(pad, "14-type"); pad.Close();
             });
+            await Step("Highlighted text", async () =>
+            {
+                const string s = "Nairobi is the capital and largest city of Kenya.\n\nThe name comes from the Maasai phrase Enkare Nairobi, which means cool water."; await PandaWindow.Me.Open(false); Controller.SetText(s); await Task.Delay(500); Shot(PandaWindow.Me, "15-text-circle"); PandaWindow.Me.ShowMore(); await Task.Delay(800); Shot(Controller.More, "16-text-tools"); PandaWindow.Me.Close_(); await Task.Delay(300);
+                foreach (var id in new[] { "text-pdf", "text-word", "text-image" }) { var r = await Runner.RunAsync(new ConvertJob { Tool = Tools.Get(id), Text = s, OutputFolder = Path.GetFullPath(dir), Options = { ["name"] = Controller.NameOf(s) } }); log.Add("     " + Path.GetFileName(r.Files[0])); }
+            });
+            await Step("Taskbar", async () =>
+            {
+                PandaWindow.Me.Park(); await Task.Delay(1500); if (PandaWindow.Me.IsVisible || TaskbarHome.Me is not { ShowInTaskbar: true, WindowState: WindowState.Minimized }) throw new Exception("he is not on the taskbar"); using (var b = new System.Drawing.Bitmap((int)SystemParameters.PrimaryScreenWidth, 60)) { using (var g = System.Drawing.Graphics.FromImage(b)) g.CopyFromScreen(0, (int)SystemParameters.PrimaryScreenHeight - 60, 0, 0, b.Size); b.Save(Path.Combine(dir, "17-taskbar.png")); }
+                TaskbarHome.Me.WindowState = WindowState.Normal; await Task.Delay(900); if (!PandaWindow.Me.IsVisible || TaskbarHome.Used) throw new Exception("he did not come back");
+            });
             // pictures for the how-to videos
             await Step("Video pictures", async () =>
             {
@@ -132,7 +144,8 @@ public partial class App : Application
                 var photo = Path.Combine("web", "public", "img", "table-photo.webp"); if (File.Exists(photo)) { var jpg = Path.Combine(full, "Prices.jpg"); using (var m = new ImageMagick.MagickImage(photo)) m.Write(jpg); await PandaWindow.Me.Open(false); Settings.Now.Wheel[1] = "jpg-excel"; Controller.SetFiles([jpg]); PandaWindow.Me.Refresh(); await Task.Delay(400); Shot(PandaWindow.Me, "v-circle-excel"); PandaWindow.Me.Close_(); await Controller.Run(new ConvertJob { Tool = Tools.Get("jpg-excel"), Files = [jpg] }); await Task.Delay(900); var x = Windows.OfType<ResultWindow>().First(); Shot(x, "v-excel-result"); x.Close(); Settings.Now.Wheel[1] = "jpg-word"; Settings.Now.Save(); }
             });
             await Step("Settings", async () => { Dialogs.ShowSettings(); await Task.Delay(500); Shot(Windows.OfType<Sheet>().Last(), "8-settings"); }); await Step("History", async () => { Dialogs.ShowHistory(); await Task.Delay(500); Shot(Windows.OfType<Sheet>().Last(), "9-history"); }); await Step("Toast", async () => { Toast.Show("Test"); await Task.Delay(200); });
-            Tray.Remove(); var lg = Path.Combine(Paths.Data, "log.txt"); if (File.Exists(lg)) File.Copy(lg, Path.Combine(dir, "log.txt"), true); File.WriteAllLines(Path.Combine(dir, "selftest.txt"), log); Shutdown(bad);
+            Tray.Remove(); var lg = Path.Combine(Paths.Data, "log.txt"); if (File.Exists(lg)) File.Copy(lg, Path.Combine(dir, "log.txt"), true); log.Add("PASS Closing him on the taskbar ended the app"); File.WriteAllLines(Path.Combine(dir, "selftest.txt"), log); Code = bad; PandaWindow.Me.Park(); await Task.Delay(600); TaskbarHome.Me.Close();
+            await Task.Delay(8000); log[^1] = "FAIL Closing him on the taskbar did not end the app"; File.WriteAllLines(Path.Combine(dir, "selftest.txt"), log); Environment.Exit(bad + 1);
         };
         return Run();
     }
