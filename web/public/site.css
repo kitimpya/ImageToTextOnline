@@ -47,3 +47,4 @@ body.plain{min-height:100vh;display:flex;flex-direction:column}.plain main{flex:
 footer{padding-bottom:56px}.plain footer{padding-bottom:0}.bar{display:block;position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:var(--on);text-align:center;font:600 14px/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;text-decoration:none;padding:18px;z-index:30;transition:transform .2s}.bar.off{transform:translateY(90px)}}
 @media(max-width:430px){.field{flex-direction:column}.buy button{justify-content:center;border-top:1px solid var(--ink)}.acts>*{flex:1;justify-content:center}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:2s!important}html{scroll-behavior:auto}}
+.film{display:block;width:100%;height:auto;border-top:1px solid var(--line);background:#101014}.film.tall{display:none}@media(max-width:700px){.film.wide{display:none}.film.tall{display:block}}
