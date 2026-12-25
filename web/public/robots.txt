@@ -1,4 +1,5 @@
 User-agent: *
 Disallow: /thank-you
+Disallow: /launcher?
 Disallow: /download?
-Sitemap: https://imagetotextonline.hcode.site/sitemap.xml
+Sitemap: https://imagetotextonline.co.ke/sitemap.xml

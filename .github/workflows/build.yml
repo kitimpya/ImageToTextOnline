@@ -34,6 +34,10 @@ jobs:
         continue-on-error: true
         timeout-minutes: 4
         run: ./installer/pictures.ps1
+      - name: Buy, install, update, repair and remove with the launcher
+        shell: pwsh
+        timeout-minutes: 12
+        run: ./installer/launcher/test.ps1
       - name: Make the Microsoft Store package
         shell: pwsh
         run: ./store/build-msix.ps1 -Test
@@ -61,7 +65,7 @@ jobs:
         with: { name: store-check, path: "store/certification.xml\nselftest-store/" }
       - uses: actions/upload-artifact@v5
         if: always()
-        with: { name: PandaSetup, path: installer/PandaSetup.exe }
+        with: { name: PandaSetup, path: "installer/PandaSetup.exe\ninstaller/PandaLauncher.msi" }
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: window-pictures, path: selftest }

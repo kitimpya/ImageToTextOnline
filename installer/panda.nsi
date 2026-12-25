@@ -2,6 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "WinVer.nsh"
+!include "FileFunc.nsh"
 !ifndef DIST
   !define DIST "..\dist"
 !endif
@@ -14,10 +15,10 @@ InstallDir "$LOCALAPPDATA\Programs\ImageToTextPanda"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
-VIProductVersion "1.4.2.0"
+VIProductVersion "1.5.0.0"
 VIAddVersionKey "ProductName" "${APP}"
 VIAddVersionKey "FileDescription" "${APP} Setup"
-VIAddVersionKey "FileVersion" "1.4.2"
+VIAddVersionKey "FileVersion" "1.5.0"
 VIAddVersionKey "LegalCopyright" "${APP}"
 !define MUI_ICON "panda.ico"
 !define MUI_UNICON "panda.ico"
@@ -57,7 +58,7 @@ Section "${APP} (required)"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${EXE}"
   WriteRegStr HKCU "${UN}" "DisplayName" "${APP}"
-  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.4.2"
+  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.5.0"
   WriteRegStr HKCU "${UN}" "Publisher" "${APP}"
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\${EXE}"
   WriteRegStr HKCU "${UN}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
@@ -66,8 +67,14 @@ Section "${APP} (required)"
   WriteRegDWORD HKCU "${UN}" "NoRepair" 1
   WriteRegDWORD HKCU "${UN}" "EstimatedSize" 190000
 SectionEnd
+; The launcher has its own desktop shortcut, so it asks for no second one
 Section "Desktop shortcut"
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/LAUNCHER" $R1
+  IfErrors 0 skip
   CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}"
+  skip:
 SectionEnd
 Section "Start the panda with Windows"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "ImageToTextPanda" '"$INSTDIR\${EXE}"'

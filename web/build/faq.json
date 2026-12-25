@@ -9,7 +9,11 @@
 ],
 [
 "Which computers does it work on?",
-"Windows 10 and Windows 11, 64-bit. It does not run on Mac, phones or tablets, or on Windows in S mode. The download is about 90 MB."
+"Windows 10 and Windows 11, 64-bit. It does not run on Mac, phones or tablets, or on Windows in S mode. The launcher is under 1 MB, and it then downloads the panda, which is about 90 MB."
+],
+[
+"How do I install and update it?",
+"Open the small launcher from our email, click Install, and it downloads and sets up the panda for you. When there is a new version, the launcher shows an Update button. You choose when to install it."
 ],
 [
 "Why does Windows show a warning when I install it?",
@@ -17,7 +21,7 @@
 ],
 [
 "Do my files go to the internet?",
-"No. Files are converted on your own computer. The app only goes online when you search for a picture, save a web page as a PDF or download an extra language."
+"No. Files are converted on your own computer. The panda only goes online when you search for a picture, save a web page as a PDF or download an extra language. The launcher goes online to look for updates and download them."
 ],
 [
 "How accurate is it?",
@@ -33,6 +37,6 @@
 ],
 [
 "What if I change computers or lose the file?",
-"Use the same link in your email, or <a href=\"/find-my-download\">have it sent again</a>."
+"Use the same link in your email, or <a href=\"/find-my-download\">have it sent again</a>. The launcher can also repair the panda."
 ]
 ]

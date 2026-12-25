@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- .NET Framework 4.7.2 is part of Windows 10 and 11, which keeps the launcher under 1 MB -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net472</TargetFramework><UseWPF>true</UseWPF><LangVersion>latest</LangVersion><AssemblyName>PandaLauncher</AssemblyName><RootNamespace>PandaLauncher</RootNamespace>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting><ApplicationIcon>../Panda.App/Assets/panda.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest><Version>1.0.0</Version><Product>ImageToText Panda Launcher</Product><AssemblyTitle>ImageToText Panda Launcher</AssemblyTitle><Company>ImageToText Panda</Company>
+    <DebugType>none</DebugType><IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion><PlatformTarget>AnyCPU</PlatformTarget><Prefer32Bit>false</Prefer32Bit><AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Net.Http" /><Reference Include="System.Security" /><Reference Include="System.Web.Extensions" />
+    <Resource Include="head.png" /><Resource Include="../Panda.App/Assets/panda.ico" Link="panda.ico" /><Resource Include="../Panda.App/Assets/Urbanist-Regular.ttf;../Panda.App/Assets/Urbanist-SemiBold.ttf;../Panda.App/Assets/Urbanist-ExtraBold.ttf" Link="fonts/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

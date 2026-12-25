@@ -1,0 +1,5 @@
+<WixLocalization Culture="en-US" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="WelcomeDlgTitle" Value="{\WixUI_Font_Bigger}Meet your panda" /><String Id="WelcomeDlgDescription" Value="This installs the ImageToText Panda Launcher. It is small, it is only for you, and it needs no administrator.&#13;&#10;&#13;&#10;The launcher then downloads your panda, keeps him up to date and can repair or remove him.&#13;&#10;&#13;&#10;Click Install to begin." />
+  <String Id="WixUINext" Value="&amp;Install" /><String Id="WixUIFinish" Value="&amp;Finish" />
+  <String Id="ExitDialogTitle" Value="{\WixUI_Font_Bigger}The launcher is ready" /><String Id="ExitDialogDescription" Value="Click Finish, then Install in the launcher. You can open it again from your desktop." />
+</WixLocalization>

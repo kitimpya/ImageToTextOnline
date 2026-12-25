@@ -15,7 +15,7 @@ const paystack = (p, body) => call(PAYSTACK + p, { method: body ? 'POST' : 'GET'
 
 // ---------- orders ----------
 const token = ref => crypto.createHmac('sha256', E.PANDA_SHOP_KEY || 'off').update('download:' + ref).digest('base64url').slice(0, 32);
-const link = ref => `${SITE}/download?order=${encodeURIComponent(ref)}&key=${token(ref)}`;
+const link = ref => `${SITE}/launcher?order=${ref}&key=${token(ref)}`, whole = ref => `${SITE}/download?order=${ref}&key=${token(ref)}`, code = ref => `${ref}.${token(ref)}`;   // the small launcher, the full installer, and the code to paste
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const goodEmail = s => typeof s === 'string' && s.length <= 254 && /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/.test(s);
 const REF = /^panda-[a-z0-9]{20}$/;
@@ -42,8 +42,25 @@ async function work(reference) {
   return o;
 }
 async function mail(o, again = false) {
-  const url = link(o.reference), html = fs.readFileSync(path.join(HERE, 'emails/download.html'), 'utf8').replaceAll('{{link}}', url).replaceAll('{{order}}', o.reference).replaceAll('{{price}}', SHOW[o.currency]).replaceAll('{{site}}', SITE).replaceAll('{{help}}', E.SUPPORT_EMAIL ? `Need help? Write to ${E.SUPPORT_EMAIL}.` : '');
-  const text = `Your panda is ready.\n\nDownload ImageToText Panda for Windows:\n${url}\n\nOpen this email on your Windows computer, download the file and open it. If Windows says "Windows protected your PC", click More info, then Run anyway. It appears because the app is new.\n\nKeep this email. The link works again if you change computers.\n\nOrder ${o.reference}, ${SHOW[o.currency]} paid once.`;
+  const url = link(o.reference), html = fs.readFileSync(path.join(HERE, 'emails/download.html'), 'utf8').replaceAll('{{link}}', url).replaceAll('{{code}}', code(o.reference)).replaceAll('{{whole}}', whole(o.reference).replace('&', '&amp;')).replaceAll('{{order}}', o.reference).replaceAll('{{price}}', SHOW[o.currency]).replaceAll('{{site}}', SITE).replaceAll('{{help}}', E.SUPPORT_EMAIL ? `Need help? Write to ${E.SUPPORT_EMAIL}.` : '');
+  const text = `Your panda is ready.
+
+Download the ImageToText Panda Launcher (under 1 MB):
+${url}
+
+1. Open this email on your Windows computer and download the file.
+2. Open it and click Install, then Finish. If Windows says "Windows protected your PC", click More info, then Run anyway. It appears because the app is new.
+3. The launcher opens. Click Install to get your panda.
+
+If the launcher asks for your order code, paste this:
+${code(o.reference)}
+
+No internet on that computer? Download the full installer instead:
+${whole(o.reference)}
+
+Keep this email. It works again if you change computers.
+
+Order ${o.reference}, ${SHOW[o.currency]} paid once.`;
   await call(RESEND + '/emails', { method: 'POST', headers: { authorization: 'Bearer ' + E.RESEND_API_KEY, 'content-type': 'application/json', 'idempotency-key': o.reference + (again ? '-again-' + Math.floor(Date.now() / 600000) : '') }, body: JSON.stringify({ from: E.EMAIL_FROM, to: [o.email], subject: 'Your ImageToText Panda download', html, text, ...(E.SUPPORT_EMAIL ? { reply_to: E.SUPPORT_EMAIL } : {}) }) });
 }
 /** Finishes orders whose buyer closed the page before coming back. */
@@ -58,7 +75,7 @@ async function fetchRelease() {
     const tmp = file + '.' + process.pid, hash = crypto.createHash('sha256'); fs.writeFileSync(tmp, ''); for (const u of m.urls) { const r = await fetch(u); if (!r.ok) throw new Error('installer part ' + r.status); await pipeline(Readable.fromWeb(r.body), async function* (s) { for await (const c of s) { hash.update(c); yield c; } }, fs.createWriteStream(tmp, { flags: 'a' })); }
     if (hash.digest('hex') !== m.sha256) { fs.rmSync(tmp); throw new Error('installer is damaged'); } fs.renameSync(tmp, file);
   }
-  console.log('Installer ready, version ' + m.version); return { file, size: m.size, name: m.name, version: m.version };
+  console.log('Installer ready, version ' + m.version); return { file, size: m.size, name: m.name, version: m.version, sha256: m.sha256 };
 }
 async function download(req, res, q) {
   const ref = q.get('order') || ''; if (!REF.test(ref) || !same(q.get('key') || '', token(ref))) throw new Say('This download link is not complete. Please open it again from your email.', 403);
@@ -68,9 +85,23 @@ async function download(req, res, q) {
   if (req.method === 'HEAD') return res.end(); await pipeline(fs.createReadStream(f.file, { start: from, end: to }), res).catch(() => { });
 }
 
+// ---------- launcher ----------
+const LAUNCHER = JSON.parse(fs.readFileSync(path.join(HERE, 'launcher.json'), 'utf8')), NEWS = JSON.parse(fs.readFileSync(path.join(HERE, 'news.json'), 'utf8'));
+/** Tells the launcher the newest version. The download address is only given for a paid order. */
+async function look(b) {
+  if (need.length) throw new Say('The Panda shop is not open yet. Please try again later.', 503); const f = await getRelease(), out = { version: f.version, notes: NEWS[f.version] || [], launcher: LAUNCHER.version, launcherSha256: LAUNCHER.sha256, launcherUrl: '/download/PandaLauncher.msi' };
+  const [ref, key] = String(b.code || '').split('.'); if (!REF.test(ref) || !same(key || '', token(ref))) return out; const o = await db('get', { reference: ref }); if (o?.status !== 'paid') return out;
+  return { ...out, size: f.size, sha256: f.sha256, url: `/download?order=${ref}&key=${key}` };
+}
+/** The same file for everybody. Only its name differs: it carries the order code, which the launcher reads. */
+function launcher(req, res, q) {
+  const ref = q.get('order') || '', key = q.get('key') || '', b = files.get('/download/PandaLauncher.msi')?.b; if (!REF.test(ref) || !same(key, token(ref))) throw new Say('This download link is not complete. Please open it again from your email.', 403); if (!b) throw new Say('The download is not ready yet. Please try again later.', 503);
+  res.writeHead(200, { 'content-type': 'application/x-msi', 'content-length': b.length, 'content-disposition': `attachment; filename="PandaLauncher_${ref}.${key}.msi"`, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' }); res.end(req.method === 'HEAD' ? undefined : b);
+}
+
 // ---------- web ----------
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml' };
-const files = new Map(); (function load(d, base) { for (const n of fs.readdirSync(d)) { const p = path.join(d, n); if (fs.statSync(p).isDirectory()) { load(p, base + n + '/'); continue; } let b = fs.readFileSync(p); const x = path.extname(n), t = /^\.(html|css|js|svg|txt|xml)$/.test(x); if (x === '.html' || x === '.txt' || x === '.xml') b = Buffer.from(b.toString().replaceAll('https://imagetotextonline.hcode.site', SITE || 'https://imagetotextonline.hcode.site').replaceAll('<!--support-->', E.SUPPORT_EMAIL ? `<p>Need help? Write to <a href="mailto:${E.SUPPORT_EMAIL}">${E.SUPPORT_EMAIL}</a>.</p>` : '')); files.set(base + (x === '.html' ? n.slice(0, -5).replace(/^index$/, '') : n), { b, br: t && zlib.brotliCompressSync(b), gz: t && zlib.gzipSync(b), type: TYPES[x] || 'application/octet-stream', html: x === '.html', tag: '"' + crypto.createHash('sha1').update(b).digest('base64url').slice(0, 16) + '"' }); } })(PUB, '/');
+const TYPES = { '.msi': 'application/x-msi', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml' };
+const files = new Map(); (function load(d, base) { for (const n of fs.readdirSync(d)) { const p = path.join(d, n); if (fs.statSync(p).isDirectory()) { load(p, base + n + '/'); continue; } let b = fs.readFileSync(p); const x = path.extname(n), t = /^\.(html|css|js|svg|txt|xml)$/.test(x); if (x === '.html' || x === '.txt' || x === '.xml') b = Buffer.from(b.toString().replaceAll('https://imagetotextonline.co.ke', SITE || 'https://imagetotextonline.co.ke').replaceAll('<!--support-->', E.SUPPORT_EMAIL ? `<p>Need help? Write to <a href="mailto:${E.SUPPORT_EMAIL}">${E.SUPPORT_EMAIL}</a>.</p>` : '')); files.set(base + (x === '.html' ? n.slice(0, -5).replace(/^index$/, '') : n), { b, br: t && zlib.brotliCompressSync(b), gz: t && zlib.gzipSync(b), type: TYPES[x] || 'application/octet-stream', html: x === '.html', tag: '"' + crypto.createHash('sha1').update(b).digest('base64url').slice(0, 16) + '"' }); } })(PUB, '/');
 const SAFE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'", ...(SITE.startsWith('https') ? { 'strict-transport-security': 'max-age=31536000' } : {}) };
 function file(req, res, f, code = 200) { const a = req.headers['accept-encoding'] || '', enc = f.br && /\bbr\b/.test(a) ? 'br' : f.gz && /gzip/.test(a) ? 'gzip' : '', b = enc === 'br' ? f.br : enc ? f.gz : f.b; const h = { ...SAFE, 'content-type': f.type, etag: f.tag, vary: 'accept-encoding', 'cache-control': f.html ? 'no-cache' : 'public, max-age=86400' }; if (code === 200 && req.headers['if-none-match'] === f.tag) { res.writeHead(304, h); return res.end(); } if (enc) h['content-encoding'] = enc; res.writeHead(code, { ...h, 'content-length': b.length }); res.end(req.method === 'HEAD' ? undefined : b); }
 const json = (res, code, b) => { res.writeHead(code, { ...SAFE, 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(b)); };
@@ -84,12 +115,14 @@ export const server = http.createServer(async (req, res) => {
     if (req.method === 'POST') {
       if (p === '/api/checkout') { limit(req, 'buy', 12); return json(res, 200, await checkout(await read(req), req)); }
       if (p === '/api/resend') { limit(req, 'again', 4); const b = await read(req), email = String(b.email || '').trim(); if (!goodEmail(email)) throw new Say('Please enter the email address you paid with.'); if (need.length) throw new Say('This is not open yet.', 503); const [o] = await db('by_email', { email }); if (o) await mail(o, true); return json(res, 200, { ok: true }); }
+      if (p === '/api/launcher') { limit(req, 'launcher', 60); return json(res, 200, await look(await read(req))); }
       // A webhook is only a nudge: the payment is always confirmed with Paystack before anything is sent.
       if (p === '/api/paystack/webhook') { const b = await read(req), r = b?.data?.reference; if (REF.test(r || '') && !need.length) await settle(r); return json(res, 200, { ok: true }); }
       return json(res, 404, { error: 'Not found' });
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Not allowed' });
     if (p === '/api/order') { limit(req, 'order', 200); const r = u.searchParams.get('reference') || ''; if (!REF.test(r) || need.length) throw new Say('This order was not found.', 404); const o = await settle(r); if (!o) throw new Say('This order was not found.', 404); const [a, d] = o.email.split('@'); return json(res, 200, { status: o.status, state: o.state, emailed: !!o.emailed_at, email: a.slice(0, 2) + '•••@' + d, download: o.status === 'paid' ? link(r) : undefined }); }
+    if (p === '/launcher') return launcher(req, res, u.searchParams);
     if (p === '/download') return await download(req, res, u.searchParams);
     const f = files.get(p); if (f) return file(req, res, f); return file(req, res, files.get('/404'), 404);
   } catch (e) {

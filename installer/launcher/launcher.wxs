@@ -1,0 +1,38 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <!-- The small file buyers download. It installs only the launcher, only for this person, and never asks for an administrator. -->
+  <Package Name="ImageToText Panda Launcher" Manufacturer="ImageToText Panda" Version="$(var.Version)" UpgradeCode="6F0C4B0E-3C0B-4B7B-9E61-6A2D5B1C7F33" Scope="perUser" Language="1033" Compressed="yes">
+    <SummaryInformation Description="Installs and updates ImageToText Panda" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of the launcher is already installed." Schedule="afterInstallValidate" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="Panda.ico" SourceFile="installer/panda.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Panda.ico" /><Property Id="ARPURLINFOABOUT" Value="https://imagetotextonline.co.ke" /><Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open the launcher and get my panda" /><Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" /><Property Id="LAUNCHAFTER" Secure="yes" />
+    <StandardDirectory Id="LocalAppDataFolder"><Directory Id="Programs" Name="Programs"><Directory Id="INSTALLFOLDER" Name="ImageToTextPanda Launcher" /></Directory></StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" /><StandardDirectory Id="DesktopFolder" />
+    <Feature Id="Launcher" Title="ImageToText Panda Launcher">
+      <Component Id="LauncherFiles" Directory="INSTALLFOLDER" Guid="B0F8C8A3-6C0D-4C39-8E0B-0E2D7C6A91F1">
+        <File Id="LauncherExe" Source="src/Panda.Launcher/bin/Release/net472/PandaLauncher.exe" /><File Source="src/Panda.Launcher/bin/Release/net472/PandaLauncher.exe.config" />
+        <!-- The name of the downloaded file holds the order code, so the buyer has nothing to type -->
+        <RegistryValue Root="HKCU" Key="Software\ImageToTextPanda\Launcher" Name="InstalledFrom" Type="string" Value="[OriginalDatabase]" KeyPath="yes" />
+        <RemoveFolder Id="RemoveFolder" On="uninstall" />
+      </Component>
+      <Component Id="LauncherShortcuts" Directory="INSTALLFOLDER" Guid="3D7E52C4-5B1A-4E0F-A4B6-7C9A5E0D2B18">
+        <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="ImageToText Panda Launcher" Target="[#LauncherExe]" WorkingDirectory="INSTALLFOLDER" Description="Install, update and open ImageToText Panda" />
+        <Shortcut Id="Desktop" Directory="DesktopFolder" Name="ImageToText Panda Launcher" Target="[#LauncherExe]" WorkingDirectory="INSTALLFOLDER" Description="Install, update and open ImageToText Panda" />
+        <RegistryValue Root="HKCU" Key="Software\ImageToTextPanda\Launcher" Name="Shortcuts" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+    <CustomAction Id="OpenLauncher" FileRef="LauncherExe" ExeCommand="" Return="asyncNoWait" Impersonate="yes" />
+    <InstallExecuteSequence><Custom Action="OpenLauncher" After="InstallFinalize" Condition="LAUNCHAFTER = 1 AND NOT REMOVE" /></InstallExecuteSequence>
+    <WixVariable Id="WixUIDialogBmp" Value="installer/launcher/dialog.bmp" /><WixVariable Id="WixUIBannerBmp" Value="installer/launcher/banner.bmp" />
+    <!-- Welcome, Install, Finish -->
+    <UI Id="PandaUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" /><TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="15" /><TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="11" Bold="yes" /><Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+      <DialogRef Id="ErrorDlg" /><DialogRef Id="FatalError" /><DialogRef Id="FilesInUse" /><DialogRef Id="MsiRMFilesInUse" /><DialogRef Id="PrepareDlg" /><DialogRef Id="ProgressDlg" /><DialogRef Id="ResumeDlg" /><DialogRef Id="UserExit" /><DialogRef Id="ExitDialog" /><DialogRef Id="WelcomeDlg" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="EndDialog" Value="Return" Condition="NOT Installed" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" /><Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="OpenLauncher" Order="1" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" /><Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" /><Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" /><Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" /><Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Condition="Installed" />
+    </UI>
+    <UIRef Id="WixUI_Common" />
+  </Package>
+</Wix>

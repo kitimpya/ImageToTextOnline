@@ -9,3 +9,5 @@ store/*.msix
 store/test.cer
 store/certification.xml
 selftest-store/
+installer/PandaLauncher.msi
+shop-code.txt

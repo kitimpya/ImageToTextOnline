@@ -25,7 +25,7 @@ if (order) {
       if (r.status === 404) return say('We could not find this order', 'If you have paid, your download is on its way by email. You can also use Find my download below.');
       if (j.status === 'paid') {
         say('Your panda is ready', j.emailed ? `We also sent the link to ${j.email}, so you can open it on your Windows computer.` : 'Download it now. The email may take a few more minutes.');
-        const a = document.createElement('a'); a.className = 'btn'; a.href = j.download; a.textContent = 'Download for Windows'; const l = document.createElement('ol'); l.innerHTML = '<li>Open <b>PandaSetup.exe</b> on your Windows computer.</li><li>If Windows says it protected your PC, click <b>More info</b>, then <b>Run anyway</b>. This appears because the app is new.</li><li>Select a file and click the panda.</li>'; order.append(a, l); return;
+        const a = document.createElement('a'); a.className = 'btn'; a.href = j.download; a.textContent = 'Download for Windows'; const l = document.createElement('ol'); l.innerHTML = '<li>Open the file on your Windows computer, then click <b>Install</b> and <b>Finish</b>.</li><li>If Windows says it protected your PC, click <b>More info</b>, then <b>Run anyway</b>. This appears because the app is new.</li><li>The launcher opens. Click <b>Install</b> to get your panda.</li>'; order.append(a, l); return;
       }
       if (j.state === 'failed' || j.state === 'abandoned' && n > 4) { say('The payment did not go through', 'Nothing was charged for this order. You can try again.'); const a = document.createElement('a'); a.className = 'btn'; a.href = '/#buy'; a.textContent = 'Try again'; order.append(a); return; }
     } catch { }
