@@ -49,6 +49,15 @@ const ink = $('#ink'); if (ink) {
 }
 const bar = $('#bar'); if (bar && 'IntersectionObserver' in window) { const seen = new Set(), o = new IntersectionObserver(l => { l.forEach(x => x.isIntersecting ? seen.add(x.target) : seen.delete(x.target)); bar.classList.toggle('off', seen.size > 0); }); $$('[data-buy]').forEach(f => o.observe(f)); }
 
+// ---------- the film at the top ----------
+const reel = $('#reel');
+if (reel) {
+  const hold = $('#hold'), loud = $('#loud'), go = () => reel.play().catch(() => { }), show = () => { hold.textContent = reel.paused ? 'Play' : 'Pause'; loud.textContent = reel.muted ? 'Sound on' : 'Sound off'; }; let mine = false;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) { reel.autoplay = false; reel.pause(); mine = true; }
+  hold.addEventListener('click', () => { mine = !reel.paused; reel.paused ? go() : reel.pause(); }); loud.addEventListener('click', () => { reel.muted = !reel.muted; if (!reel.muted) { reel.currentTime = 0; mine = false; go(); } show(); });
+  ['play', 'pause', 'volumechange'].forEach(n => reel.addEventListener(n, show)); show();
+  new IntersectionObserver(([x]) => { if (!x.isIntersecting) reel.pause(); else if (!mine) go(); }, { threshold: .2 }).observe(reel);   // rests while it is out of sight
+}
 // ---------- the desktop you can play with ----------
 if ($('#demo')) {
   const table = '<table><tr><th>Item</th><th>Qty</th><th>Total</th></tr><tr><td>Hammer</td><td>4</td><td>1,400.00</td></tr><tr><td>Drill bits</td><td>12</td><td>1,026.00</td></tr><tr><td>Safety gloves</td><td>6</td><td>720.00</td></tr></table>', sign = '<svg viewBox="0 0 300 96" width="100%" aria-hidden="true"><text x="0" y="16" font-size="15" fill="#1c1b22">The tenant agrees to pay the rent on the</text><text x="0" y="36" font-size="15" fill="#1c1b22">first day of every month.</text><text x="0" y="80" font-size="15" fill="#1c1b22">Tenant</text><path d="M62 78c10-40 28-38 26-12-1 22 14-20 24-18s-2 24 10 22 14-26 24-22 2 22 14 18 10-12 22-14" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-linecap="round"/></svg>';
