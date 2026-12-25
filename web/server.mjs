@@ -135,10 +135,51 @@ function signed(header, body, secret, now = Date.now() / 1000) { const p = Strin
 let ips = { at: 0, list: null }; async function fromPaddle(req) { if (Date.now() - ips.at > 864e5) try { ips = { at: Date.now(), list: (await call(PADDLE + '/ips', {}, 3000)).data.ipv4_cidrs.map(x => x.replace(/\/32$/, '')) }; } catch (e) { console.error('paddle addresses', e.message); ips.at = Date.now() - 864e5 + 6e5; } const ip = req.headers['cf-connecting-ip']; return !ips.list?.length || !/^\d+(\.\d+){3}$/.test(ip || '') || ips.list.includes(ip); }
 const hits = new Map(); const limit = (req, what, max) => { const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim(), k = what + ip, now = Date.now(), l = (hits.get(k) || []).filter(t => now - t < 600000); if (l.length >= max) throw new Say('Too many tries. Please wait ten minutes.', 429); l.push(now); hits.set(k, l); if (hits.size > 20000) hits.clear(); };
 
+// ---------- admin panel ----------
+// Sign-in is a six-digit code by email. Who may enter, and as what, is asked from the database on every request, so removing somebody works at once.
+const boss = (action, p = {}) => call(`${E.SUPABASE_URL}/rest/v1/rpc/panda_admin`, { method: 'POST', headers: { apikey: E.SUPABASE_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ p_key: E.PANDA_SHOP_KEY, p_action: action, p }) });
+const seal = s => crypto.createHmac('sha256', E.PANDA_SHOP_KEY || 'off').update('admin:' + s).digest('base64url'), codes = new Map(), HOURS = 12;
+const often = (what, max) => limit({ headers: {}, socket: { remoteAddress: 'all' } }, what, max);   // counted for everybody together, whatever address they claim
+const pass = email => { const s = Buffer.from(JSON.stringify([email, Date.now() + HOURS * 36e5])).toString('base64url'); return s + '.' + seal(s); };
+async function whois(req) {
+  const [s, mac] = (/(?:^|; )panda_admin=([^;]+)/.exec(req.headers.cookie || '')?.[1] || '').split('.'); if (!mac || !same(mac, seal(s))) return null;
+  const [email, until] = JSON.parse(Buffer.from(s, 'base64url')); return Date.now() < until ? await boss('who', { email }) : null;
+}
+const cookie = (v, age) => `panda_admin=${v}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${SITE.startsWith('https') ? '; Secure' : ''}`;
+async function admin(req, res, p) {
+  if (need.length) throw new Say('The shop is not set up yet.', 503); if (req.method !== 'POST' || !/^application\/json/.test(req.headers['content-type'] || '')) throw new Say('Not allowed', 405);
+  const b = await read(req), email = String(b.email || '').trim().toLowerCase();
+  if (p === '/api/admin/code') {
+    limit(req, 'admin', 8); if (!goodEmail(email)) throw new Say('Please enter your email address.'); often('code ' + email, 5); json(res, 200, { ok: true });   // the same answer for everybody
+    if (!await boss('who', { email })) return; const code = String(crypto.randomInt(1e6)).padStart(6, '0'); codes.set(email, { mac: seal(email + code), until: Date.now() + 6e5, tries: 0 });
+    await call(RESEND + '/emails', { method: 'POST', headers: { authorization: 'Bearer ' + E.RESEND_API_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ from: E.EMAIL_FROM, to: [email], subject: code + ' is your Panda admin code', text: `Your sign-in code is ${code}\n\nIt works for 10 minutes, once. If you did not ask for it, you can ignore this email.` }) }); return;
+  }
+  if (p === '/api/admin/enter') {
+    limit(req, 'enter', 15); const c = codes.get(email); if (!c || Date.now() > c.until || ++c.tries > 5) { codes.delete(email); throw new Say('This code has expired. Please ask for a new one.', 401); }
+    if (!same(c.mac, seal(email + String(b.code || '').replace(/\D/g, '')))) throw new Say('That code is not right. Please check the email.', 401); codes.delete(email); const me = await boss('who', { email }); if (!me) throw new Say('This address has no access.', 403);
+    res.setHeader('set-cookie', cookie(pass(email), HOURS * 3600)); return json(res, 200, me);
+  }
+  if (p === '/api/admin/leave') { res.setHeader('set-cookie', cookie('', 0)); return json(res, 200, { ok: true }); }
+  const me = await whois(req); if (!me) throw new Say('Please sign in.', 401); const page = { q: String(b.q || ''), limit: Math.min(5000, Math.max(1, +b.limit || 25)), offset: Math.max(0, +b.offset || 0), status: ['paid', 'pending'].includes(b.status) ? b.status : '' };
+  if (p === '/api/admin/stats') return json(res, 200, { me, ...await boss('stats'), version: await getRelease().then(r => r.version).catch(() => '') });
+  if (p === '/api/admin/orders' || p === '/api/admin/customers') return json(res, 200, await boss(p.slice(11), page));
+  if (p === '/api/admin/send') { if (!REF.test(b.reference || '')) throw new Say('This order was not found.', 404); const o = await db('get', { reference: b.reference }); if (o?.status !== 'paid') throw new Say('Only paid orders have a download link.'); await mail(o, true); return json(res, 200, { ok: true }); }
+  if (p.startsWith('/api/admin/admins')) {
+    if (me.role !== 'superadmin') throw new Say('Only the superadmin can do this.', 403);
+    if (p.endsWith('/add')) { if (!goodEmail(email)) throw new Say('Please enter a full email address.'); await boss('admin_add', { email, by: me.email }); }
+    if (p.endsWith('/remove') && !(await boss('admin_remove', { email })).ok) throw new Say('This person cannot be removed.');
+    return json(res, 200, await boss('admins'));
+  }
+  return json(res, 404, { error: 'Not found' });
+}
+const desk = new Map(fs.readdirSync(path.join(HERE, 'admin')).map(n => { const b = fs.readFileSync(path.join(HERE, 'admin', n)); return ['/admin' + (n === 'index.html' ? '' : '/' + n), { b, type: TYPES[path.extname(n)] || 'application/octet-stream', html: true, tag: '"' + crypto.createHash('sha1').update(b).digest('base64url').slice(0, 16) + '"' }]; }));
+
 export const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'), p = u.pathname.length > 1 ? u.pathname.replace(/\/+$/, '') : '/';
   try {
     if (p === '/health') return json(res, 200, { ok: true, ready: need.length === 0, paddle: PAD ? PAD.test ? 'sandbox' : 'live' : 'off', paystack: (/^sk_(live|test)_/.exec(E.PAYSTACK_SECRET_KEY || '') || [])[1] || 'off', dollars: DOLLARS });
+    if (p.startsWith('/api/admin/')) return await admin(req, res, p);
+    if (desk.has(p) && req.method === 'GET') { res.setHeader('x-robots-tag', 'noindex, nofollow'); return file(req, res, desk.get(p)); }
     if (req.method === 'POST') {
       if (p === '/api/checkout') { limit(req, 'buy', 12); return json(res, 200, await checkout(await read(req), req)); }
       if (p === '/api/resend') { limit(req, 'again', 4); const b = await read(req), email = String(b.email || '').trim(); if (!goodEmail(email)) throw new Say('Please enter the email address you paid with.'); if (need.length) throw new Say('This is not open yet.', 503); const [o] = await db('by_email', { email }); if (o) await mail(o, true); return json(res, 200, { ok: true }); }
