@@ -12,4 +12,4 @@ function Shot($n) { $r = New-Object W+R; [void][W]::GetWindowRect($h, [ref]$r); 
 function Next { [void][W]::PostMessage([W]::GetDlgItem($h, 1), 0xF5, 0, 0) }
 Start-Sleep 1; Shot v-setup-1; Next; Start-Sleep 1; Shot v-setup-2; Next; Start-Sleep -Milliseconds 1500; Shot v-setup-3
 for ($i = 0; $i -lt 60; $i++) { Start-Sleep 1; if (Get-ChildItem "$env:LOCALAPPDATA\Programs\ImageToTextPanda\Uninstall.exe" -ErrorAction SilentlyContinue) { break } }
-Start-Sleep 5; Next; Start-Sleep 1; Shot v-setup-4; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+Start-Sleep 5; Shot v-setup-4; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue

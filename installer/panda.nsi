@@ -14,13 +14,15 @@ InstallDir "$LOCALAPPDATA\Programs\ImageToTextPanda"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
-VIProductVersion "1.4.1.0"
+VIProductVersion "1.4.2.0"
 VIAddVersionKey "ProductName" "${APP}"
 VIAddVersionKey "FileDescription" "${APP} Setup"
-VIAddVersionKey "FileVersion" "1.4.1"
+VIAddVersionKey "FileVersion" "1.4.2"
 VIAddVersionKey "LegalCopyright" "${APP}"
 !define MUI_ICON "panda.ico"
 !define MUI_UNICON "panda.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "welcome.bmp"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "welcome.bmp"
 !define MUI_WELCOMEPAGE_TITLE "Welcome to ${APP}"
 !define MUI_WELCOMEPAGE_TEXT "This puts a friendly panda on your desktop that converts your files in one click.$\r$\n$\r$\nIt installs only for you and does not need an administrator.$\r$\n$\r$\nClick Next to continue."
 !define MUI_COMPONENTSPAGE_NODESC
@@ -55,7 +57,7 @@ Section "${APP} (required)"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${EXE}"
   WriteRegStr HKCU "${UN}" "DisplayName" "${APP}"
-  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.4.1"
+  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.4.2"
   WriteRegStr HKCU "${UN}" "Publisher" "${APP}"
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\${EXE}"
   WriteRegStr HKCU "${UN}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
