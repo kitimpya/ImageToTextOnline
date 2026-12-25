@@ -9,7 +9,7 @@ namespace Panda.App;
 
 public partial class App
 {
-    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra); [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
     /// <summary>Clicks real pictures in the real browsers on this computer and checks that the right addresses come back. Used by the build on GitHub.</summary>
     public int PickTest(string dir)
     {
@@ -30,7 +30,7 @@ public partial class App
                     foreach (var (colour, want) in new[] { ("red", "red.png"), ("green", "green-large.png"), ("blue", "blue-large.png") })
                     {
                         if (!spots.TryGetValue(colour, out var at)) continue; Clicked.Last = null; Clicked.Trail.Clear(); SetCursorPos(at.X, at.Y); await Task.Delay(120); uint down = 2, up = 4; if (colour == "green") { down = 8; up = 16; } var w = Stopwatch.StartNew(); mouse_event(down, 0, 0, 0, 0); mouse_event(up, 0, 0, 0, 0); while (Clicked.Last == null && w.ElapsedMilliseconds < 5000) await Task.Delay(30); double ms = w.ElapsedMilliseconds; bool direct = Clicked.Last?.Url != null;
-                        var got = await Clicked.Offer(default); bool ok = got?.Url.EndsWith("/" + want) == true; if (!ok) bad++; log.Add($"{(ok ? "PASS" : "FAIL")} {name}, {colour} picture: {(got == null ? "nothing" : got.Url[..Math.Min(80, got.Url.Length)])} ({(direct ? "from the browser" : "from the page")}, {ms:0} ms)"); if (!ok || colour == "red") lock (Clicked.Trail) log.AddRange(Clicked.Trail.Take(14).Select(x => "       " + (x.Length > 160 ? x[..160] : x))); if (colour == "green") { SetCursorPos(980, 650); mouse_event(2, 0, 0, 0, 0); mouse_event(4, 0, 0, 0, 0); await Task.Delay(300); }
+                        var got = await Clicked.Offer(default); bool ok = got?.Url.EndsWith("/" + want) == true; if (!ok) bad++; log.Add($"{(ok ? "PASS" : "FAIL")} {name}, {colour} picture: {(got == null ? "nothing" : got.Url[..Math.Min(80, got.Url.Length)])} ({(direct ? "from the browser" : "from the page")}, {ms:0} ms)"); if (!ok || colour == "red") lock (Clicked.Trail) log.AddRange(Clicked.Trail.Take(14).Select(x => "       " + (x.Length > 160 ? x[..160] : x))); if (colour == "green") { await Task.Delay(400); keybd_event(0x1B, 0, 0, 0); keybd_event(0x1B, 0, 2, 0); await Task.Delay(400); }
                         if (ok && colour == "blue") { var r = await Runner.RunAsync(new ConvertJob { Tool = Tools.Get("download"), Extra = got, OutputFolder = Path.GetFullPath(dir) }); log.Add($"{(r.Files.Count == 1 && r.Notes[0].StartsWith("900") ? "PASS" : "FAIL")} saved as {Path.GetFileName(r.Files[0])}. {r.Notes[0]}"); }
                     }
                     if (spots.TryGetValue("red", out var red))
