@@ -2,7 +2,7 @@ const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [..
 // ---------- price ----------
 const keep = { get() { try { return localStorage.getItem('currency'); } catch { return null; } }, set(v) { try { localStorage.setItem('currency', v); } catch { } } };
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-let currency = keep.get() || (zone === 'Africa/Nairobi' ? 'KES' : 'USD'); if (!SHOW[currency]) currency = 'KES';
+let currency = { KES: 'KES', USD: 'USD' }[new URLSearchParams(location.search).get('currency')?.toUpperCase()] || keep.get() || (zone === 'Africa/Nairobi' ? 'KES' : 'USD'); if (!SHOW[currency]) currency = 'KES';
 function price() { $$('[data-price]').forEach(e => e.textContent = SHOW[currency]); $$('input[name=currency]').forEach(i => i.checked = i.value === currency); }
 $$('input[name=currency]').forEach(i => i.addEventListener('change', () => { currency = i.value; keep.set(currency); price(); })); price();
 
@@ -11,7 +11,7 @@ async function send(form, url, body) {
   try { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ([404, 405].includes(r.status) ? 'Buying is not open yet. Please try again a little later.' : '') || 'That did not work. Please try again.'); return j; }
   catch (e) { o.textContent = e instanceof TypeError ? 'You seem to be offline. Check your connection and try again.' : e.message; o.hidden = false; b.innerHTML = was; b.disabled = false; price(); return null; }
 }
-$$('[data-buy]').forEach(f => f.addEventListener('submit', async e => { e.preventDefault(); const q = new URLSearchParams(location.search), j = await send(f, '/api/checkout', { email: f.email.value, currency, source: q.get('utm_source') || document.referrer }); if (j?.url) location.href = j.url; }));
+$$('[data-buy]').forEach(f => f.addEventListener('submit', async e => { e.preventDefault(); window.gtag?.('event', 'begin_checkout', { currency, value: currency === 'KES' ? 200 : 2 }); const q = new URLSearchParams(location.search), j = await send(f, '/api/checkout', { email: f.email.value, currency, source: q.get('utm_source') || document.referrer }); if (j?.url) location.href = j.url; }));
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 $$('[data-again]').forEach(f => f.addEventListener('submit', async e => { e.preventDefault(); const j = await send(f, '/api/resend', { email: f.email.value }); if (j) { const p = document.createElement('p'); p.setAttribute('role', 'status'); p.textContent = 'If this address has an order, the link is on its way. Check your spam folder too.'; f.replaceWith(p); } }));
 
@@ -27,7 +27,7 @@ if (order) {
         say('Your panda is ready', j.emailed ? `We also sent the link to ${j.email}, so you can open it on your Windows computer.` : 'Download it now. The email may take a few more minutes.');
         const a = document.createElement('a'); a.className = 'btn'; a.href = j.download; a.textContent = 'Download for Windows'; const l = document.createElement('ol'); l.innerHTML = '<li>Open the file on your Windows computer, then click <b>Install</b> and <b>Finish</b>.</li><li>If Windows says it protected your PC, click <b>More info</b>, then <b>Run anyway</b>. This appears because the app is new.</li><li>The launcher opens. Click <b>Install</b> to get your panda.</li>'; order.append(a, l); return;
       }
-      if (j.state === 'failed' || j.state === 'abandoned' && n > 4) { say('The payment did not go through', 'Nothing was charged for this order. You can try again.'); const a = document.createElement('a'); a.className = 'btn'; a.href = '/#buy'; a.textContent = 'Try again'; order.append(a); return; }
+      if (j.state === 'failed' || j.state === 'abandoned' && n > 4) { say('The payment did not go through', 'Nothing was charged for this order. You can try again.'); const a = document.createElement('a'); a.className = 'btn'; a.href = '/checkout'; a.textContent = 'Try again'; order.append(a); return; }
     } catch { }
     if (++n < 40) setTimeout(look, n < 10 ? 3000 : 8000); else say('Still waiting for your payment', 'You can close this page. The download comes to your email as soon as the payment arrives.');
   }; look();

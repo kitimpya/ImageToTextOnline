@@ -25,7 +25,7 @@ async function checkout(b, req) {
   const email = String(b.email || '').trim(), currency = b.currency === 'USD' ? 'USD' : 'KES'; if (!goodEmail(email)) throw new Say('Please enter a full email address, such as name@example.com.');
   const reference = 'panda-' + crypto.randomBytes(16).toString('hex').slice(0, 20);
   await db('create', { reference, email, currency, amount: PRICE[currency], country: req.headers['cf-ipcountry'] || '', source: String(b.source || '').slice(0, 200) });
-  try { const r = await paystack('/transaction/initialize', { email, amount: PRICE[currency], currency, reference, callback_url: `${SITE}/thank-you`, metadata: { cancel_action: `${SITE}/#buy`, custom_fields: [{ display_name: 'Product', variable_name: 'product', value: 'ImageToText Panda for Windows' }] } }); return { url: r.data.authorization_url }; }
+  try { const r = await paystack('/transaction/initialize', { email, amount: PRICE[currency], currency, reference, callback_url: `${SITE}/thank-you`, metadata: { cancel_action: `${SITE}/checkout`, custom_fields: [{ display_name: 'Product', variable_name: 'product', value: 'ImageToText Panda for Windows' }] } }); return { url: r.data.authorization_url }; }
   catch (e) { console.error('checkout', e.message); throw new Say(currency === 'USD' && /currency/i.test(e.message) ? 'Dollar payments are not available right now. Please choose Ksh and pay by card or M-PESA.' : 'The payment page could not be opened. Please try again in a minute.', 502); }
 }
 /** Asks Paystack whether the order is really paid, then sends the email once. Safe to call many times. */
