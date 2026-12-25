@@ -25,3 +25,9 @@ A small website that sells ImageToText Panda: landing page, Paystack checkout, d
 ## Pages
 
 The pages in `public` are written by `node web/build/build.mjs` from `web/build/*.json` and `home-parts.html`. Edit those files, not the HTML, then run the command again.
+
+## Launcher
+
+Buyers download `/launcher?order=&key=`: `public/download/PandaLauncher.msi` with the order code in its name. The launcher asks `/api/launcher` for the newest version, then downloads the full installer from `/download`.
+
+New app version: upload it to storage and add its changes to `news.json`. New launcher: raise the version in `src/Panda.Launcher/Panda.Launcher.csproj`, copy the built MSI to `public/download` and update `launcher.json` (version and SHA-256).

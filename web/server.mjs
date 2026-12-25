@@ -45,7 +45,7 @@ async function mail(o, again = false) {
   const url = link(o.reference), html = fs.readFileSync(path.join(HERE, 'emails/download.html'), 'utf8').replaceAll('{{link}}', url).replaceAll('{{code}}', code(o.reference)).replaceAll('{{whole}}', whole(o.reference).replace('&', '&amp;')).replaceAll('{{order}}', o.reference).replaceAll('{{price}}', SHOW[o.currency]).replaceAll('{{site}}', SITE).replaceAll('{{help}}', E.SUPPORT_EMAIL ? `Need help? Write to ${E.SUPPORT_EMAIL}.` : '');
   const text = `Your panda is ready.
 
-Download the ImageToText Panda Launcher (under 1 MB):
+Download the ImageToText Panda Launcher (about 1 MB):
 ${url}
 
 1. Open this email on your Windows computer and download the file.

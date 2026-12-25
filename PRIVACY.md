@@ -25,11 +25,14 @@ The app goes online only when you use one of these:
 
 As with any website, these services can see your internet address. Their own privacy policies apply.
 
+## The launcher
+The version from our website comes with a launcher. When you open the launcher, it asks our website for the newest version and sends your order code, so that only buyers can download the panda. It sends nothing about your files or how you use the app. It keeps the order code on your computer, encrypted for your Windows account. The Microsoft Store version has no launcher.
+
 ## Other programs
 Word, Excel and PowerPoint files may be converted by Microsoft Office or LibreOffice if you have them. Those programs follow their own settings and policies.
 
 ## Removing your data
-Uninstalling the Microsoft Store version removes its settings, history and saved signatures. The version from GitHub asks whether to remove them. Your converted files are always kept.
+Uninstalling the Microsoft Store version removes its settings, history and saved signatures. The version from our website asks whether to remove them. Your converted files are always kept.
 
 ## Children
 The app is not aimed at children and does not knowingly collect information from anyone.
