@@ -71,6 +71,19 @@ Important facts:
 - [CSV vs Excel: what is the difference?](https://www.imagetotextonline.co.ke/guides/csv-vs-excel): What a CSV file is, how it differs from an Excel workbook, why zeros and columns break, and how to convert both ways without losing data.
 - [How to convert Word to PDF on Windows](https://www.imagetotextonline.co.ke/guides/word-to-pdf-on-windows): Save a Word document as a PDF on Windows: from Word itself, with Microsoft Print to PDF, or without Word installed. When to use each way.
 
+## Resources
+
+- [Pricing](https://www.imagetotextonline.co.ke/pricing)
+- [Compare](https://www.imagetotextonline.co.ke/compare)
+- [Alternatives](https://www.imagetotextonline.co.ke/alternatives)
+- [Use cases](https://www.imagetotextonline.co.ke/use-cases)
+- [Integrations](https://www.imagetotextonline.co.ke/integrations)
+- [Free tools](https://www.imagetotextonline.co.ke/free-tools)
+- [Templates](https://www.imagetotextonline.co.ke/templates)
+- [Documentation](https://www.imagetotextonline.co.ke/documentation)
+- [Glossary](https://www.imagetotextonline.co.ke/glossary)
+- [Changelog](https://www.imagetotextonline.co.ke/changelog)
+
 ## Optional
 
 - [All tools](https://www.imagetotextonline.co.ke/tools)

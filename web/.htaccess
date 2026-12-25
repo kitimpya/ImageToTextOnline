@@ -1,0 +1,57 @@
+# For an Apache or LiteSpeed host only. On HCode the shop's own server (server.mjs) already does all of this.
+
+# ---------- 1. One address: https and www ----------
+<IfModule mod_rewrite.c>
+RewriteEngine On
+# leave the path that renews the SSL certificate alone
+RewriteRule ^\.well-known/ - [L]
+RewriteCond %{HTTP_HOST} ^imagetotextonline\.co\.ke$ [NC]
+RewriteRule ^(.*)$ https://www.imagetotextonline.co.ke/$1 [R=301,L]
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+RewriteRule ^(.*)$ https://www.imagetotextonline.co.ke/$1 [R=301,L]
+
+# ---------- 2. Other names for a page ----------
+RewriteRule ^(terms-of-service|terms-and-conditions)/?$ /terms [R=301,L]
+RewriteRule ^privacy-policy/?$ /privacy [R=301,L]
+RewriteRule ^refund(-policy)?/?$ /refunds [R=301,L]
+RewriteRule ^prices?/?$ /pricing [R=301,L]
+RewriteRule ^(docs?|help)/?$ /documentation [R=301,L]
+RewriteRule ^comparison/?$ /compare [R=301,L]
+RewriteRule ^(alternative|use-case|integration|template)/?$ /$1s [R=301,L]
+RewriteRule ^free/?$ /free-tools [R=301,L]
+RewriteRule ^(change-log|releases)/?$ /changelog [R=301,L]
+RewriteRule ^sitemap[-_]index\.xml$ /sitemap.xml [R=301,L]
+
+# ---------- 3. Clean addresses, without .html ----------
+RewriteCond %{THE_REQUEST} \s/+(.+)\.html[\s?] [NC]
+RewriteRule ^ /%1 [R=301,L]
+RewriteCond %{REQUEST_FILENAME}.html -f
+RewriteRule ^(.+?)/?$ $1.html [L]
+</IfModule>
+# /guides and /templates are pages as well as folders
+DirectorySlash Off
+Options -Indexes
+ErrorDocument 404 /404.html
+
+# ---------- 4. Safety ----------
+<IfModule mod_headers.c>
+Header set X-Content-Type-Options "nosniff"
+Header set Referrer-Policy "strict-origin-when-cross-origin"
+Header set X-Frame-Options "DENY"
+</IfModule>
+
+# ---------- 5. File types and speed ----------
+AddType application/xml .xml
+AddType image/webp .webp
+AddType font/woff2 .woff2
+<IfModule mod_deflate.c>
+AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript image/svg+xml application/xml text/plain
+</IfModule>
+<IfModule mod_expires.c>
+ExpiresActive On
+ExpiresByType text/html "access plus 0 seconds"
+ExpiresByType text/css "access plus 1 day"
+ExpiresByType image/webp "access plus 1 day"
+ExpiresByType font/woff2 "access plus 1 day"
+</IfModule>
