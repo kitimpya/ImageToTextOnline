@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Continue'
 Add-Type -Path film/Screen.cs; "size $([Screen2]::Set(1920,1080))"; Start-Sleep 2; [Screen2]::Scale(1); Start-Sleep 2
 # a tidy desktop
-$a = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'; Set-ItemProperty $a HideFileExt 0; Set-ItemProperty $a HideIcons 1; Set-ItemProperty $a ShowTaskViewButton 0; New-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search' -Force | Out-Null; Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search' SearchboxTaskbarMode 1
+$a = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'; Set-ItemProperty $a HideFileExt 0; Set-ItemProperty $a IconsOnly 0; New-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer' -Force | Out-Null; Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer' DisableThumbnails 0; Set-ItemProperty $a HideIcons 1; Set-ItemProperty $a ShowTaskViewButton 0; New-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search' -Force | Out-Null; Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search' SearchboxTaskbarMode 1
 Add-Type 'using System.Runtime.InteropServices; public class Spi { [DllImport("user32", CharSet=CharSet.Unicode)] public static extern bool SystemParametersInfoW(uint a, uint b, string c, uint d); [DllImport("user32")] public static extern bool SystemParametersInfoW(uint a, uint b, System.IntPtr c, uint d); }'
 [Spi]::SystemParametersInfoW(20, 0, "$PWD\film\wallpaper.png", 3); "cursor $([Spi]::SystemParametersInfoW(0x2029, 0, [IntPtr]48, 1))"
 $docs = [Environment]::GetFolderPath('MyDocuments'); Get-ChildItem $docs | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; Copy-Item film\docs\* $docs
