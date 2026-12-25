@@ -1,0 +1,827 @@
+{
+ "image-to-text": {
+  "t": "Image to Text Converter for Windows: Extract Text From Images",
+  "d": "Extract text from any image on Windows 10 and 11. Reads photos, scans and screenshots in 50 languages, works offline and has no daily limit.",
+  "what": "An image to text converter is a program that reads the letters in a picture and gives them back as text you can edit. The method is called [[guides/what-is-ocr|optical character recognition, or OCR]]. ImageToText Panda does it on your own Windows computer, so the picture is never uploaded.",
+  "opens": "JPG, JPEG, PNG, WEBP, BMP, TIFF, GIF, HEIC",
+  "saves": "TXT, or copy the text",
+  "q": [
+   [
+    "How do I extract text from an image without uploading it?",
+    "Use a program that reads the picture on your own computer. In ImageToText Panda you select the image, click the panda and choose Image to Text. No website receives the picture."
+   ],
+   [
+    "Which image formats can I convert to text?",
+    "JPG, JPEG, PNG, WEBP, BMP, TIFF, GIF and iPhone HEIC pictures. For a scanned document saved as a PDF, use [[pdf-to-text|PDF to Text]]."
+   ],
+   [
+    "What is the difference between image to text and OCR?",
+    "There is none in practice. OCR is the technical name for the reading step, and image to text is what people call the result."
+   ]
+  ],
+  "g": [
+   "copy-text-from-image-windows",
+   "ocr-accuracy"
+  ]
+ },
+ "jpg-to-word": {
+  "t": "JPG to Word Converter for Windows: Editable DOCX, Offline",
+  "d": "Convert JPG to Word on Windows 10 and 11. Turn photos and scans into editable DOCX files with real paragraphs and tables. Nothing is uploaded.",
+  "what": "A JPG to Word converter reads the text in a photo or scan and writes it into a Word document you can edit. It is different from pasting the picture into Word, because the words become real text. ImageToText Panda saves a normal DOCX file beside your photo.",
+  "opens": "JPG, JPEG, PNG, WEBP, BMP, TIFF, GIF, HEIC",
+  "saves": "DOCX",
+  "q": [
+   [
+    "How do I convert JPG to Word on Windows 10?",
+    "Select the JPG in File Explorer, click the panda and choose JPG to Word. The DOCX file appears next to the picture. The steps are the same on Windows 11."
+   ],
+   [
+    "Can Word open a JPG file directly?",
+    "Word can place a JPG on a page as a picture, but you cannot edit the words in it. To edit them, the picture has to be converted first."
+   ],
+   [
+    "Is JPG the same as JPEG?",
+    "Yes. They are two spellings of the same picture format, and both convert to Word in the same way."
+   ]
+  ],
+  "g": [
+   "convert-jpg-to-word",
+   "ocr-accuracy"
+  ]
+ },
+ "jpg-to-excel": {
+  "t": "JPG to Excel Converter for Windows: Image to Spreadsheet",
+  "d": "Convert a JPG or photo of a table to Excel on Windows. Get real rows, columns and numbers in XLSX, with unclear cells marked. Works offline.",
+  "what": "A JPG to Excel converter finds the rows and columns of a table in a picture and rebuilds them as cells in a spreadsheet. ImageToText Panda also saves amounts as numbers, so formulas work, and colours the cells it was unsure about.",
+  "opens": "JPG, JPEG, PNG, WEBP, BMP, TIFF, GIF, HEIC",
+  "saves": "XLSX",
+  "q": [
+   [
+    "How do I convert a picture to Excel?",
+    "Select the picture, click the panda and choose JPG to Excel. Open the XLSX file and compare any yellow cells with your photo."
+   ],
+   [
+    "Can I convert a screenshot of a table to Excel?",
+    "Yes. Screenshots usually read better than photos, because the lines are straight and the letters are sharp."
+   ],
+   [
+    "What if my table is in a PDF?",
+    "Use [[pdf-to-excel|PDF to Excel]] for reports, or the [[bank-statement-converter|Bank Statement Converter]] for bank and M-PESA statements."
+   ]
+  ],
+  "g": [
+   "photo-of-table-to-excel",
+   "csv-vs-excel"
+  ]
+ },
+ "image-to-pdf": {
+  "t": "Image to PDF Converter for Windows: Combine JPG Into One PDF",
+  "d": "Convert images to PDF on Windows. Combine JPG, PNG and HEIC photos into one A4 PDF, choose the order and add no watermark. Works offline.",
+  "what": "An image to PDF converter puts one or more pictures on the pages of a PDF, so they can be sent and printed as a single document. ImageToText Panda gives each picture its own A4 page and turns the page sideways for wide pictures.",
+  "opens": "JPG, JPEG, PNG, WEBP, BMP, TIFF, GIF, HEIC",
+  "saves": "PDF",
+  "q": [
+   [
+    "How do I turn several JPG files into one PDF?",
+    "Select all the pictures, click the panda and choose Image to PDF. Check the order, then save. You get one PDF with a page for every picture."
+   ],
+   [
+    "How do I convert a JPG to PDF for an online application?",
+    "Many forms ask for one PDF. Photograph each page, combine the photos with Image to PDF, then add other documents with [[merge-pdf|Merge PDF]] if you need to."
+   ],
+   [
+    "Can Windows do this without an app?",
+    "Yes, with the Print option in Photos and Microsoft Print to PDF. A converter is easier when you have many pictures and care about the order."
+   ]
+  ],
+  "g": [
+   "what-is-a-pdf",
+   "heic-vs-jpg"
+  ]
+ },
+ "image-translator": {
+  "t": "Image Translator for Windows: Translate Text in a Photo",
+  "d": "Translate the text in an image or screenshot on Windows. English to Swahili, French, Arabic and more, with the original beside it. Works offline.",
+  "what": "An image translator reads the words in a picture and then translates them into another language. ImageToText Panda does both steps on your computer and saves a Word document with the original on the left and the translation on the right.",
+  "opens": "JPG, JPEG, PNG, WEBP, BMP, TIFF, GIF, HEIC",
+  "saves": "DOCX with both languages",
+  "q": [
+   [
+    "How do I translate text in an image?",
+    "Select the picture, click the panda, choose Image Translator and pick the language. The result is a Word document with both texts side by side."
+   ],
+   [
+    "Can I translate a picture without internet?",
+    "Yes, after you have downloaded the language once. The app shows the size of the download before it starts."
+   ],
+   [
+    "Does the translation replace the words in the picture?",
+    "No. The picture stays as it was. You get a document you can read, correct and send."
+   ]
+  ],
+  "g": [
+   "what-is-ocr",
+   "ocr-accuracy"
+  ]
+ },
+ "batch-image-to-text": {
+  "t": "Batch Image to Text Converter for Windows: Bulk OCR",
+  "d": "Extract text from hundreds of images at once on Windows. Bulk OCR with no upload queue, credits or daily limit. One text file for every picture.",
+  "what": "Batch image to text means reading many pictures in one go instead of one at a time. It is also called bulk OCR. ImageToText Panda reads the pictures on your own computer, so there is no queue, no credits and no limit on the number of files.",
+  "opens": "JPG, JPEG, PNG, WEBP, BMP, TIFF, GIF, HEIC",
+  "saves": "One TXT for each picture, or copy everything",
+  "q": [
+   [
+    "How do I convert a whole folder of images to text?",
+    "Open the folder, press Ctrl + A to select every picture, click the panda and choose Batch Image to Text."
+   ],
+   [
+    "Why do online tools limit bulk OCR?",
+    "They pay for the computers that do the reading, so they count pages or sell credits. Here your own computer does the work."
+   ],
+   [
+    "How long does a big folder take?",
+    "It depends on your computer and on how much text each picture holds. Try a few pictures first to get an idea."
+   ]
+  ],
+  "g": [
+   "ocr-accuracy",
+   "copy-text-from-image-windows"
+  ]
+ },
+ "heic-to-jpg": {
+  "t": "HEIC to JPG Converter for Windows: Batch Convert iPhone Photos",
+  "d": "Convert HEIC to JPG on Windows 10 and 11, one photo or a whole album. High quality, no extension to install and no upload. Works offline.",
+  "what": "A HEIC to JPG converter changes iPhone photos into JPG, a format nearly every program, printer and website accepts. ImageToText Panda opens HEIC files by itself, so you do not have to add an extension to Windows first.",
+  "opens": "HEIC, HEIF",
+  "saves": "JPG",
+  "q": [
+   [
+    "How do I convert many HEIC photos to JPG at once?",
+    "Select all the photos in File Explorer, click the panda and choose HEIC to JPG. The JPG files are saved beside the originals."
+   ],
+   [
+    "Is HEIC the same as JPG?",
+    "No. HEIC is newer and usually smaller. JPG is older and opens almost everywhere."
+   ],
+   [
+    "Why will my iPhone photos not open on Windows?",
+    "Windows needs extra extensions to show HEIC files. Converting them to JPG avoids that on every computer you send them to."
+   ]
+  ],
+  "g": [
+   "heic-vs-jpg",
+   "convert-files-without-uploading"
+  ]
+ },
+ "qr-code-scanner": {
+  "t": "QR Code Scanner for Windows PC: Scan From Image or Screenshot",
+  "d": "Scan a QR code on your PC from a picture or screenshot. See the full link before you open it. Works offline on Windows 10 and 11, no phone needed.",
+  "what": "A QR code scanner reads the square pattern in a QR code and shows the link or text stored in it. ImageToText Panda reads codes from saved pictures and screen captures, which helps when the code is already on your computer screen.",
+  "opens": "JPG, JPEG, PNG, WEBP, BMP, TIFF, GIF, HEIC",
+  "saves": "The link or text, ready to copy",
+  "q": [
+   [
+    "How do I scan a QR code on my computer?",
+    "Save the picture or take a screenshot of the code, click the panda and choose QR Code Scanner. The link appears in the window."
+   ],
+   [
+    "What is a QR code?",
+    "It is a square barcode that holds text, most often a web address. The name comes from \"quick response\"."
+   ],
+   [
+    "Can I scan barcodes with it too?",
+    "For the striped codes on products, use the [[barcode-scanner|Barcode Scanner]]."
+   ]
+  ],
+  "g": [
+   "qr-code-on-pc",
+   "convert-files-without-uploading"
+  ]
+ },
+ "barcode-scanner": {
+  "t": "Barcode Scanner for Windows: Read a Barcode From an Image",
+  "d": "Read barcodes from a photo on Windows. Supports EAN, UPC, Code 128, Code 39, ITF, Codabar and PDF417. No scanner to buy, and it works offline.",
+  "what": "A barcode scanner app turns the lines of a barcode back into the number they stand for. ImageToText Panda reads that number from a photo, so you do not need a handheld scanner for an occasional code.",
+  "opens": "JPG, JPEG, PNG, WEBP, BMP, TIFF, GIF, HEIC",
+  "saves": "The number and the type of code",
+  "q": [
+   [
+    "How do I read a barcode from a picture?",
+    "Select the photo, click the panda and choose Barcode Scanner. The number and the type of code appear in the window."
+   ],
+   [
+    "What do EAN and UPC mean?",
+    "They are the number systems used on shop products. UPC-A has 12 digits and EAN-13 has 13."
+   ],
+   [
+    "Why is my barcode not found?",
+    "The photo is usually blurred, tilted or too small. Take it again from straight above, with the whole code and a little white space in view."
+   ]
+  ],
+  "g": [
+   "qr-code-on-pc",
+   "photo-of-table-to-excel"
+  ]
+ },
+ "invert-image": {
+  "t": "Invert Image Colors on Windows: JPG and PNG Color Inverter",
+  "d": "Invert the colors of a JPG or PNG on Windows in one click. Make dark scans light and preview film negatives. Many pictures at once, offline.",
+  "what": "Inverting an image replaces every colour with its opposite: black becomes white and blue becomes yellow. ImageToText Panda does this to one picture or many and always saves a new file.",
+  "opens": "JPG, JPEG, PNG, WEBP, BMP, TIFF, GIF, HEIC",
+  "saves": "The same format as the original (HEIC becomes JPG)",
+  "q": [
+   [
+    "How do I invert the colors of a picture?",
+    "Select the picture, click the panda and choose Invert Image. The inverted copy is saved beside it."
+   ],
+   [
+    "Why would I invert a screenshot?",
+    "White text on black uses a lot of ink. Inverting a dark screenshot makes it cheaper to print and easier to read on paper."
+   ],
+   [
+    "Does inverting help with reading text?",
+    "It can. Dark text on a light page is easier for most people, and also for [[image-to-text|Image to Text]]."
+   ]
+  ],
+  "g": [
+   "ocr-accuracy",
+   "heic-vs-jpg"
+  ]
+ },
+ "pdf-to-word": {
+  "t": "PDF to Word Converter for Windows: Editable DOCX, Offline",
+  "d": "Convert PDF to Word on Windows 10 and 11 without uploading it. Keeps fonts, colors and tables, and reads scanned pages. No page limit.",
+  "what": "A PDF to Word converter turns the fixed pages of a PDF into a Word document you can edit. ImageToText Panda keeps font styles, colours and tables, and uses [[guides/what-is-ocr|OCR]] when a page is only a scan.",
+  "opens": "PDF, including scanned and password-protected files",
+  "saves": "DOCX",
+  "q": [
+   [
+    "How do I convert a PDF to Word?",
+    "Select the PDF, click the panda and choose PDF to Word. The DOCX file is saved beside the PDF, ready to open."
+   ],
+   [
+    "Can Microsoft Word open a PDF by itself?",
+    "Yes, recent versions can. It works well for simple pages. A converter helps with scans, with several files, or when you do not have Word."
+   ],
+   [
+    "Is there a page limit?",
+    "No. Your own computer does the work, so there is no limit on pages, files or days."
+   ]
+  ],
+  "g": [
+   "scanned-pdf-to-word",
+   "what-is-a-pdf"
+  ]
+ },
+ "pdf-to-excel": {
+  "t": "PDF to Excel Converter for Windows: Extract Tables to XLSX",
+  "d": "Convert PDF to Excel on Windows. Extract tables to XLSX with real numbers, join tables across pages and read scans. Offline, no page limit.",
+  "what": "A PDF to Excel converter finds the tables in a PDF and moves them into spreadsheet cells. ImageToText Panda joins a table that continues on the next page and saves the amounts as numbers you can add up.",
+  "opens": "PDF, including scanned and password-protected files",
+  "saves": "XLSX",
+  "q": [
+   [
+    "How do I extract a table from a PDF to Excel?",
+    "Select the PDF, click the panda and choose PDF to Excel. Every table found is placed in the workbook."
+   ],
+   [
+    "Why does copy and paste from a PDF break my table?",
+    "A PDF stores where each word sits on the page, not which cell it belongs to. Pasting loses the columns, so they have to be worked out again."
+   ],
+   [
+    "Which tool should I use for a bank statement?",
+    "The [[bank-statement-converter|Bank Statement Converter]]. It also checks each balance against the one before it."
+   ]
+  ],
+  "g": [
+   "mpesa-statement-to-excel",
+   "csv-vs-excel"
+  ]
+ },
+ "pdf-to-text": {
+  "t": "PDF to Text Converter for Windows: Extract Text From PDF",
+  "d": "Extract text from any PDF on Windows, including scanned PDFs. Copy it or save a TXT file. Works offline with no page limit and no upload.",
+  "what": "A PDF to text converter takes the words out of a PDF and leaves the layout behind. ImageToText Panda copies the text of typed pages directly and reads scanned pages with OCR, even when both kinds are in one file.",
+  "opens": "PDF, including scanned and password-protected files",
+  "saves": "TXT, or copy the text",
+  "q": [
+   [
+    "How do I copy text from a scanned PDF?",
+    "Select the PDF, click the panda and choose PDF to Text. Scanned pages are read automatically, then you copy the text from the window."
+   ],
+   [
+    "How can I tell if my PDF is a scan?",
+    "Try to select one word with the mouse. If you can only select the whole page or nothing, the page is a picture."
+   ],
+   [
+    "Will it keep my headings and tables?",
+    "No. Plain text has no formatting. Use [[pdf-to-word|PDF to Word]] to keep them."
+   ]
+  ],
+  "g": [
+   "scanned-pdf-to-word",
+   "what-is-ocr"
+  ]
+ },
+ "sign-pdf": {
+  "t": "Sign PDF on Windows: Draw, Type or Photograph a Signature",
+  "d": "Sign a PDF on Windows without printing or uploading it. Type your name for nine signature styles, draw it, or use a photo, then add the date.",
+  "what": "Signing a PDF means placing your signature on the page without printing it. ImageToText Panda lets you draw the signature, type your name and pick one of nine handmade styles, or use a photo of your signature on paper.",
+  "opens": "PDF, including password-protected files",
+  "saves": "A new signed PDF",
+  "q": [
+   [
+    "How do I sign a PDF on Windows for a contract?",
+    "Select the PDF, click the panda, choose Sign PDF, add your signature, drag it onto the line and save. A new signed copy appears beside the original."
+   ],
+   [
+    "Can I turn my name into a signature?",
+    "Yes. Type your name and the panda writes it in nine flowing styles. Pick the one you like."
+   ],
+   [
+    "Is it safe to sign a contract online?",
+    "Online tools receive a copy of your contract. This app signs it on your own computer, so nothing is uploaded."
+   ]
+  ],
+  "g": [
+   "sign-pdf-without-printing",
+   "what-is-a-pdf"
+  ]
+ },
+ "merge-pdf": {
+  "t": "Merge PDF Files on Windows: Combine PDFs Offline",
+  "d": "Merge PDF files into one on Windows 10 and 11. Choose the order, keep the quality and add no watermark. Works offline with no file limit.",
+  "what": "Merging PDFs means joining the pages of several PDF files into one file. ImageToText Panda copies the pages as they are, so the text stays sharp and searchable, and leaves the separate files untouched.",
+  "opens": "PDF, two or more files",
+  "saves": "One PDF",
+  "q": [
+   [
+    "How do I merge PDF files on a laptop?",
+    "Select the PDFs in File Explorer, click the panda and choose Merge PDF. Put them in order and save."
+   ],
+   [
+    "Can Windows merge PDFs by itself?",
+    "Windows has no built-in way to join PDF files, so you need a program or a website for it."
+   ],
+   [
+    "How do I combine photos and PDFs in one file?",
+    "Turn the photos into a PDF with [[image-to-pdf|Image to PDF]], then merge that PDF with the others."
+   ]
+  ],
+  "g": [
+   "what-is-a-pdf",
+   "convert-files-without-uploading"
+  ]
+ },
+ "pdf-to-jpg": {
+  "t": "PDF to JPG Converter for Windows: Save PDF Pages as Images",
+  "d": "Convert PDF to JPG on Windows. Save every page as a sharp image at 200 DPI or higher, offline, with no page limit and no watermark.",
+  "what": "A PDF to JPG converter turns each page of a PDF into a picture. ImageToText Panda saves pages at 200 dots per inch and numbers them in order. You can raise the sharpness for printing.",
+  "opens": "PDF, including password-protected files",
+  "saves": "JPG, one for each page",
+  "q": [
+   [
+    "How do I convert a PDF to JPG?",
+    "Select the PDF, click the panda and choose PDF to JPG. Each page is saved as a numbered picture."
+   ],
+   [
+    "When is a JPG better than a PDF?",
+    "When you want to post a page on social media, send it in a chat or place it in a presentation."
+   ],
+   [
+    "Can I edit the text afterwards?",
+    "Not in a picture. Convert the file with [[pdf-to-word|PDF to Word]] when you need to edit it."
+   ]
+  ],
+  "g": [
+   "what-is-a-pdf",
+   "heic-vs-jpg"
+  ]
+ },
+ "pdf-to-csv": {
+  "t": "PDF to CSV Converter for Windows: Extract Tables From PDF",
+  "d": "Convert PDF to CSV on Windows. Extract tables as clean UTF-8 data for accounting software, databases and scripts. Reads scans, works offline.",
+  "what": "A PDF to CSV converter takes the tables out of a PDF and saves them as plain rows of values. ImageToText Panda writes a separate CSV for each different table, ready to import into another program.",
+  "opens": "PDF, including scanned files",
+  "saves": "CSV (UTF-8)",
+  "q": [
+   [
+    "How do I convert a PDF table to CSV?",
+    "Select the PDF, click the panda and choose PDF to CSV. You get a CSV file for every table with its own columns."
+   ],
+   [
+    "Should I choose CSV or Excel?",
+    "Choose CSV to import data into another program, and [[pdf-to-excel|Excel]] to read, sort and add it up yourself."
+   ],
+   [
+    "Will accents and other alphabets stay correct?",
+    "Yes. The file is saved in UTF-8, which covers all of them."
+   ]
+  ],
+  "g": [
+   "csv-vs-excel",
+   "mpesa-statement-to-excel"
+  ]
+ },
+ "pdf-to-html": {
+  "t": "PDF to HTML Converter for Windows: Turn a PDF Into a Web Page",
+  "d": "Convert PDF to HTML on Windows. Text stays selectable, tables become real HTML tables and everything is in one file. Works offline.",
+  "what": "A PDF to HTML converter rewrites a PDF as a web page. The words become normal text that fits any screen and that search engines can read. ImageToText Panda puts everything in one HTML file.",
+  "opens": "PDF, including scanned files",
+  "saves": "HTML",
+  "q": [
+   [
+    "How do I convert a PDF to HTML?",
+    "Select the PDF, click the panda and choose PDF to HTML. Open the result in your browser to check it."
+   ],
+   [
+    "Why publish a page instead of a PDF?",
+    "A web page adapts to a phone screen, loads quickly and is easy to link to. A PDF keeps its paper size."
+   ],
+   [
+    "Are pictures from the PDF included?",
+    "The tool is made for text and tables. Check the page and add important pictures yourself."
+   ]
+  ],
+  "g": [
+   "what-is-a-pdf",
+   "scanned-pdf-to-word"
+  ]
+ },
+ "bank-statement-converter": {
+  "t": "Bank Statement Converter: PDF to Excel on Windows, Offline",
+  "d": "Convert bank and M-PESA statements from PDF to Excel on Windows. Balances are checked row by row, and your statement is never uploaded.",
+  "what": "A bank statement converter turns the transactions in a PDF statement into rows in Excel, with the date, details, money in, money out and balance in their own columns. ImageToText Panda also checks every balance against the one before it.",
+  "opens": "PDF statements, including scanned and password-protected files",
+  "saves": "XLSX",
+  "q": [
+   [
+    "How do I convert a bank statement to Excel?",
+    "Select the PDF statement, click the panda and choose Bank Statement Converter. Enter the password if the statement has one, then check any yellow rows."
+   ],
+   [
+    "Can I convert an M-PESA statement to Excel?",
+    "Yes. Have the code from Safaricom ready, because the statement is protected. The full steps are in our [[guides/mpesa-statement-to-excel|M-PESA statement guide]]."
+   ],
+   [
+    "Is it safe to upload a bank statement to a website?",
+    "A statement shows your name, account and spending, so think twice. This app converts it on your computer without sending it anywhere."
+   ]
+  ],
+  "g": [
+   "mpesa-statement-to-excel",
+   "convert-files-without-uploading"
+  ]
+ },
+ "word-to-pdf": {
+  "t": "Word to PDF Converter for Windows: DOCX to PDF Offline",
+  "d": "Convert Word to PDF on Windows without opening Word. Turn DOCX files into PDFs, several at once, offline and with no watermark.",
+  "what": "A Word to PDF converter saves a document in a form that looks the same on every device and is hard to change by accident. ImageToText Panda uses Microsoft Word when you have it, and converts DOCX files on its own when you do not.",
+  "opens": "DOCX, DOCM (DOC with Word or LibreOffice)",
+  "saves": "PDF",
+  "q": [
+   [
+    "How do I convert Word to PDF without Word?",
+    "Select the DOCX file, click the panda and choose Word to PDF. Microsoft Word is not needed for DOCX files."
+   ],
+   [
+    "How do I convert several Word files to PDF at once?",
+    "Select them all in File Explorer first. Each document becomes its own PDF."
+   ],
+   [
+    "Should I send my CV as Word or PDF?",
+    "PDF is the safer choice, because the layout stays the same. Send Word only when the employer asks for it."
+   ]
+  ],
+  "g": [
+   "word-to-pdf-on-windows",
+   "what-is-a-pdf"
+  ]
+ },
+ "excel-to-pdf": {
+  "t": "Excel to PDF Converter for Windows: Fit Sheets to the Page",
+  "d": "Convert Excel to PDF on Windows with wide sheets fitted to the page. Works on XLSX without Excel, several workbooks at once, offline.",
+  "what": "An Excel to PDF converter turns a spreadsheet into pages that can be printed or sent. ImageToText Panda fits wide sheets to the page width, so columns do not spill onto a second sheet.",
+  "opens": "XLSX, XLSM (XLS with Excel or LibreOffice)",
+  "saves": "PDF",
+  "q": [
+   [
+    "How do I convert Excel to PDF on one page wide?",
+    "Select the workbook, click the panda and choose Excel to PDF. Wide sheets are fitted to the page for you."
+   ],
+   [
+    "Can people see my formulas in the PDF?",
+    "No. A PDF shows only the results, which makes it a good way to send prices and invoices."
+   ],
+   [
+    "Can I do this without Excel?",
+    "Yes, for XLSX and XLSM files."
+   ]
+  ],
+  "g": [
+   "word-to-pdf-on-windows",
+   "csv-vs-excel"
+  ]
+ },
+ "ppt-to-pdf": {
+  "t": "PPT to PDF Converter for Windows: PowerPoint to PDF Offline",
+  "d": "Convert PowerPoint to PDF on Windows, one page for each slide. Works on PPTX without PowerPoint, offline, with no upload and no watermark.",
+  "what": "A PPT to PDF converter saves every slide of a presentation as a page in a PDF. People can then open it without PowerPoint, on any device. ImageToText Panda makes one page for each slide.",
+  "opens": "PPTX (PPT with Office or LibreOffice)",
+  "saves": "PDF",
+  "q": [
+   [
+    "How do I convert PowerPoint to PDF?",
+    "Select the presentation, click the panda and choose PPT to PDF. The PDF is saved beside it."
+   ],
+   [
+    "Why send slides as a PDF?",
+    "The file opens on phones and computers without PowerPoint, and the fonts and positions do not move."
+   ],
+   [
+    "Can I convert several presentations?",
+    "Yes. Select them together and each one becomes its own PDF."
+   ]
+  ],
+  "g": [
+   "word-to-pdf-on-windows",
+   "what-is-a-pdf"
+  ]
+ },
+ "word-to-jpg": {
+  "t": "Word to JPG Converter for Windows: DOCX Pages as Images",
+  "d": "Convert Word to JPG on Windows, one sharp picture for each page. Good for WhatsApp notices. Works on DOCX without Word, offline.",
+  "what": "A Word to JPG converter turns the pages of a document into pictures. A picture opens in any chat app, which makes it handy for notices, invitations and price lists. ImageToText Panda saves one JPG for each page.",
+  "opens": "DOCX, DOCM (DOC with Word or LibreOffice)",
+  "saves": "JPG, one for each page",
+  "q": [
+   [
+    "How do I convert a Word document to JPG?",
+    "Select the document, click the panda and choose Word to JPG. Pages are saved as numbered pictures."
+   ],
+   [
+    "Can I share a Word file on WhatsApp as a picture?",
+    "Yes. Convert it to JPG and send the picture, so people can read it without opening a document."
+   ],
+   [
+    "How do I turn the picture back into Word?",
+    "Use [[jpg-to-word|JPG to Word]]."
+   ]
+  ],
+  "g": [
+   "convert-jpg-to-word",
+   "word-to-pdf-on-windows"
+  ]
+ },
+ "excel-to-jpg": {
+  "t": "Excel to JPG Converter for Windows: Spreadsheet to Image",
+  "d": "Convert Excel to JPG on Windows. Turn a price list or table into a clear picture for WhatsApp and social media. No Excel needed, works offline.",
+  "what": "An Excel to JPG converter turns a spreadsheet into a picture. People see the table without needing Excel, and they do not see your formulas. ImageToText Panda fits the columns on the picture.",
+  "opens": "XLSX, XLSM (XLS with Excel or LibreOffice)",
+  "saves": "JPG",
+  "q": [
+   [
+    "How do I convert Excel to JPG?",
+    "Select the workbook, click the panda and choose Excel to JPG. Long sheets are saved as several numbered pictures."
+   ],
+   [
+    "Is it better than a screenshot?",
+    "For long sheets, yes. A screenshot holds only what fits on the screen, while the converter saves the whole sheet."
+   ],
+   [
+    "How do I get the table back from a picture?",
+    "Use [[jpg-to-excel|JPG to Excel]]."
+   ]
+  ],
+  "g": [
+   "photo-of-table-to-excel",
+   "csv-vs-excel"
+  ]
+ },
+ "word-to-excel": {
+  "t": "Word to Excel Converter for Windows: Move Tables to XLSX",
+  "d": "Convert Word to Excel on Windows. Move tables from DOCX to XLSX with real cells and numbers, ready for formulas. Works offline.",
+  "what": "A Word to Excel converter finds the tables in a document and places them in a spreadsheet. ImageToText Panda turns amounts into real numbers and keeps codes such as 007 as they are.",
+  "opens": "DOCX, DOCM",
+  "saves": "XLSX",
+  "q": [
+   [
+    "How do I convert a Word table to Excel?",
+    "Select the document, click the panda and choose Word to Excel. Every table is moved into the workbook."
+   ],
+   [
+    "Why do pasted numbers not add up in Excel?",
+    "They often arrive as text. The converter saves amounts as numbers, so sums work straight away."
+   ],
+   [
+    "What if my table is a picture inside Word?",
+    "Save the picture first, then use [[jpg-to-excel|JPG to Excel]]."
+   ]
+  ],
+  "g": [
+   "csv-vs-excel",
+   "photo-of-table-to-excel"
+  ]
+ },
+ "excel-to-csv": {
+  "t": "Excel to CSV Converter for Windows: XLSX to CSV in UTF-8",
+  "d": "Convert Excel to CSV on Windows. Save every sheet of an XLSX file as clean UTF-8 CSV without opening Excel. Works offline.",
+  "what": "An Excel to CSV converter saves the values of a spreadsheet as plain text, with a comma between the columns. Shops, contact lists and databases often ask for this format. ImageToText Panda saves every sheet, not only the first.",
+  "opens": "XLSX, XLS, XLSM",
+  "saves": "CSV (UTF-8), one for each sheet",
+  "q": [
+   [
+    "How do I convert XLSX to CSV?",
+    "Select the workbook, click the panda and choose Excel to CSV. Each sheet with data becomes a CSV file."
+   ],
+   [
+    "Why does Excel save only one sheet as CSV?",
+    "A CSV file has no sheets, so Excel saves the one you are looking at. The panda makes a file for each sheet instead."
+   ],
+   [
+    "What is UTF-8 and why does it matter?",
+    "It is the standard way to store letters. With it, names with accents and other alphabets arrive correctly."
+   ]
+  ],
+  "g": [
+   "csv-vs-excel",
+   "photo-of-table-to-excel"
+  ]
+ },
+ "csv-to-excel": {
+  "t": "CSV to Excel Converter for Windows: CSV to XLSX, Zeros Kept",
+  "d": "Convert CSV to Excel on Windows. Finds the separator, keeps leading zeros and long numbers, and handles up to 1,048,576 rows. Works offline.",
+  "what": "A CSV to Excel converter turns a plain list of values into a proper workbook. ImageToText Panda finds out which separator the file uses and protects codes such as 007 and phone numbers, which Excel often changes.",
+  "opens": "CSV with commas, semicolons, tabs or vertical lines",
+  "saves": "XLSX",
+  "q": [
+   [
+    "How do I convert CSV to XLSX?",
+    "Select the CSV file, click the panda and choose CSV to Excel. The workbook is saved beside it."
+   ],
+   [
+    "Why does my CSV open in one column?",
+    "Your Windows region expects another separator than the file uses. The converter detects the right one."
+   ],
+   [
+    "Do I need Microsoft Excel?",
+    "Not to convert. You need Excel, or another program that opens XLSX files, to view the result."
+   ]
+  ],
+  "g": [
+   "csv-vs-excel",
+   "mpesa-statement-to-excel"
+  ]
+ },
+ "text-to-pdf": {
+  "t": "Text to PDF Converter for Windows: TXT to PDF Offline",
+  "d": "Convert text to PDF on Windows. Type, paste, open a TXT file or highlight text in your browser. Clean A4 pages, searchable, no watermark.",
+  "what": "A text to PDF converter puts plain words on clean pages and saves them as a PDF. ImageToText Panda takes text you type or paste, a TXT file, or words you highlight on a web page.",
+  "opens": "Typed or pasted text, highlighted browser text, TXT, MD, LOG",
+  "saves": "PDF",
+  "q": [
+   [
+    "How do I convert copied text into a PDF?",
+    "Click the panda, choose Text to PDF, paste the text and save."
+   ],
+   [
+    "How do I save part of a web page as a PDF?",
+    "Highlight the part you want in your browser, click the panda and choose Text to PDF. To save the whole page, use [[html-to-pdf|HTML to PDF]]."
+   ],
+   [
+    "Can people search the words in the PDF?",
+    "Yes. The words stay as text, so they can be searched, selected and copied."
+   ]
+  ],
+  "g": [
+   "what-is-a-pdf",
+   "word-to-pdf-on-windows"
+  ]
+ },
+ "text-to-word": {
+  "t": "Text to Word Converter for Windows: TXT to DOCX Offline",
+  "d": "Convert text to Word on Windows. Turn a TXT file, pasted words or highlighted browser text into an editable DOCX file. Works without Word.",
+  "what": "A text to Word converter places plain text in a Word document with proper paragraphs. ImageToText Panda also takes words you highlight on a web page, so you can keep something you read without copying it by hand.",
+  "opens": "Typed or pasted text, highlighted browser text, TXT, MD, LOG",
+  "saves": "DOCX",
+  "q": [
+   [
+    "How do I convert TXT to DOCX?",
+    "Select the TXT file, click the panda and choose Text to Word. The DOCX file is saved beside it."
+   ],
+   [
+    "How do I save text from a website to Word?",
+    "Highlight the text in your browser, click the panda and choose Text to Word."
+   ],
+   [
+    "Can I use the result in Google Docs?",
+    "Yes. Google Docs opens DOCX files."
+   ]
+  ],
+  "g": [
+   "convert-jpg-to-word",
+   "copy-text-from-image-windows"
+  ]
+ },
+ "text-to-image": {
+  "t": "Text to Image Converter for Windows: Words to PNG Picture",
+  "d": "Convert text to an image on Windows. Make a clean PNG of your words for WhatsApp status and social media. Pick size and colors, no watermark.",
+  "what": "A text to image converter makes a picture of the words you type. It does not draw scenes like an AI picture generator. ImageToText Panda centres your text on a plain colour and saves a sharp PNG.",
+  "opens": "Typed or pasted text",
+  "saves": "PNG, 1,200 pixels wide",
+  "q": [
+   [
+    "How do I turn text into a picture?",
+    "Click the panda, choose Text to Image, type your words, pick a size and colour pair, and save."
+   ],
+   [
+    "What can I use a text picture for?",
+    "Announcements, quotes, opening hours and WhatsApp status, or anywhere that accepts pictures but not formatted text."
+   ],
+   [
+    "How do I get the words back from a picture?",
+    "Use [[image-to-text|Image to Text]]."
+   ]
+  ],
+  "g": [
+   "qr-code-on-pc",
+   "copy-text-from-image-windows"
+  ]
+ },
+ "qr-code-generator": {
+  "t": "QR Code Generator for Windows: Links, Wi-Fi and Contacts",
+  "d": "Create QR codes on Windows for links, Wi-Fi and contacts. Save PNG or SVG. The codes never expire, have no tracking and need no sign-up.",
+  "what": "A QR code generator turns a link, a Wi-Fi password or contact details into a square code that phones can scan. ImageToText Panda stores the information in the code itself, so it does not depend on us and does not expire.",
+  "opens": "A link, text, Wi-Fi details or contact details",
+  "saves": "PNG, SVG",
+  "q": [
+   [
+    "How do I make a QR code for my Wi-Fi?",
+    "Choose QR Code Generator, pick Wi-Fi, enter the network name and password, and save the code. Guests scan it to join."
+   ],
+   [
+    "Why do some QR codes stop working?",
+    "Some websites put their own address in your code and forward people from there. When the plan ends, so does the code. A direct code has no such middle step."
+   ],
+   [
+    "Should I use PNG or SVG?",
+    "Use PNG on screens and SVG for print, because SVG stays sharp at any size."
+   ]
+  ],
+  "g": [
+   "qr-code-on-pc",
+   "what-is-a-pdf"
+  ]
+ },
+ "html-to-pdf": {
+  "t": "HTML to PDF Converter for Windows: Save a Web Page as PDF",
+  "d": "Convert HTML to PDF on Windows. Paste a web address or select an HTML file and get a PDF with selectable text, no adverts added, no watermark.",
+  "what": "An HTML to PDF converter saves a web page as a document you can keep, print and send. ImageToText Panda uses the Edge or Chrome browser already on your computer, so the page looks as it should.",
+  "opens": "A web address, HTML, HTM",
+  "saves": "PDF",
+  "q": [
+   [
+    "How do I save a web page as a PDF?",
+    "Click the panda, choose HTML to PDF, paste the address and save."
+   ],
+   [
+    "Can my browser do this by itself?",
+    "Yes. Press Ctrl + P and choose Save as PDF. The tool is handy for HTML files and for addresses you have not opened."
+   ],
+   [
+    "How do I save only part of a page?",
+    "Highlight that part and use [[text-to-pdf|Text to PDF]]."
+   ]
+  ],
+  "g": [
+   "what-is-a-pdf",
+   "convert-files-without-uploading"
+  ]
+ },
+ "download-image": {
+  "t": "Image Downloader for Windows: Save Any Picture From a Website",
+  "d": "Download images from websites on Windows. Click a picture in your browser, then save it in full size to your folder. Free-to-use search included.",
+  "what": "An image downloader saves a picture from a web page to your computer. ImageToText Panda looks for the full-size version of the picture you clicked and puts it in the folder you chose.",
+  "opens": "A picture you click in your browser, or a search",
+  "saves": "The picture, in full size when the website offers it",
+  "q": [
+   [
+    "How do I download a picture from a website?",
+    "Click the picture in your browser, click the panda and choose Download Image. Pick a folder the first time, and the panda remembers it."
+   ],
+   [
+    "Why is my saved picture so small?",
+    "Websites often show a small copy. The panda looks for the large one and saves it when the site offers it."
+   ],
+   [
+    "Where can I find pictures I am allowed to use?",
+    "Search inside Download Image. It looks in Openverse and Wikimedia Commons and shows the licence of each picture."
+   ]
+  ],
+  "g": [
+   "heic-vs-jpg",
+   "copy-text-from-image-windows"
+  ]
+ }
+}

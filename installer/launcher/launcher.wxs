@@ -5,7 +5,7 @@
     <MajorUpgrade DowngradeErrorMessage="A newer version of the launcher is already installed." Schedule="afterInstallValidate" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Icon Id="Panda.ico" SourceFile="installer/panda.ico" />
-    <Property Id="ARPPRODUCTICON" Value="Panda.ico" /><Property Id="ARPURLINFOABOUT" Value="https://imagetotextonline.co.ke" /><Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPPRODUCTICON" Value="Panda.ico" /><Property Id="ARPURLINFOABOUT" Value="https://www.imagetotextonline.co.ke" /><Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="LAUNCHAFTER" Secure="yes" />
     <StandardDirectory Id="LocalAppDataFolder"><Directory Id="Programs" Name="Programs"><Directory Id="INSTALLFOLDER" Name="ImageToTextPanda Launcher" /></Directory></StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" /><StandardDirectory Id="DesktopFolder" />

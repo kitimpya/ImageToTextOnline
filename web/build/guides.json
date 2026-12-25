@@ -196,5 +196,305 @@
    "bank-statement-converter",
    "merge-pdf"
   ]
+ },
+ "convert-jpg-to-word": {
+  "n": "How to convert JPG to Word",
+  "t": "How to Convert JPG to Word on Windows (Free and Offline Ways)",
+  "d": "Three ways to turn a JPG or photo into an editable Word document on Windows: Google Docs, OneNote and an offline converter, with the limits of each.",
+  "lead": "To convert a JPG to Word, the words in the picture have to be read and typed into a document for you. These three ways do that on a Windows computer.",
+  "b": [
+   [
+    "Why pasting the picture into Word does not work",
+    "Word can place a JPG on the page, but it stays a picture. You cannot click into a sentence and change it. The text has to be read first, which is the job of [[guides/what-is-ocr|OCR]]."
+   ],
+   [
+    "1. Google Docs, when you are online",
+    "Upload the JPG to Google Drive, right-click it, choose Open with and then Google Docs. Google places the picture in a document with the text under it. Then download the document as a Word file. It is free, but the picture goes to Google and tables usually lose their columns."
+   ],
+   [
+    "2. OneNote, for a short text",
+    "Put the picture in a page of the OneNote desktop app, right-click it and copy the text from the picture. Paste it into Word. You have to rebuild the paragraphs yourself."
+   ],
+   [
+    "3. A converter on your computer, for files and tables",
+    "Select the JPG in File Explorer, click the panda and choose [[jpg-to-word|JPG to Word]]. A DOCX file is saved beside the picture, with paragraphs and tables in place. The picture is not uploaded."
+   ],
+   [
+    "Which way should you choose?",
+    "Use Google Docs for one page that is not private. Use an offline converter for private papers, for tables, or for many pages at once."
+   ],
+   [
+    "How to get a cleaner Word file",
+    "Crop away the desk, keep the page flat and take the photo from straight above. There is more in our guide to [[guides/ocr-accuracy|fewer OCR mistakes]]."
+   ]
+  ],
+  "rel": [
+   "jpg-to-word",
+   "image-to-text",
+   "pdf-to-word"
+  ]
+ },
+ "scanned-pdf-to-word": {
+  "n": "How to convert a scanned PDF to Word",
+  "t": "How to Convert a Scanned PDF to Word So You Can Edit It",
+  "d": "A scanned PDF is a picture, so Word cannot edit it directly. How to check if yours is a scan and turn it into an editable Word file on Windows.",
+  "lead": "A scanned PDF looks like a document, but every page is a picture. To edit it, the words must be read from that picture and written into a Word file.",
+  "b": [
+   [
+    "How to check if your PDF is a scan",
+    "Open the PDF and try to select one word with the mouse. If single words turn blue, the PDF holds real text. If the whole page is selected, or nothing is, it is a scan."
+   ],
+   [
+    "Convert it on your own computer",
+    "Select the PDF in File Explorer, click the panda and choose [[pdf-to-word|PDF to Word]]. Pages that are pictures are read with OCR automatically, and typed pages keep their fonts and colours."
+   ],
+   [
+    "Can Microsoft Word do it?",
+    "Recent versions of Word can open a PDF. Results are good when the PDF holds real text. With scans you may get a document that still contains a picture of the page."
+   ],
+   [
+    "What to check afterwards",
+    "Read names, dates and amounts against the scan. OCR confuses characters that look alike, such as 0 and O, or 1 and l. Stamps and handwriting over text cause mistakes too."
+   ],
+   [
+    "When Word is not what you need",
+    "For the words alone, use [[pdf-to-text|PDF to Text]]. For tables, use [[pdf-to-excel|PDF to Excel]]."
+   ]
+  ],
+  "rel": [
+   "pdf-to-word",
+   "pdf-to-text",
+   "pdf-to-excel"
+  ]
+ },
+ "ocr-accuracy": {
+  "n": "How to get fewer OCR mistakes",
+  "t": "OCR Accuracy: 7 Ways to Get Fewer Mistakes From a Photo",
+  "d": "Why OCR misreads letters and how to avoid it: light, angle, sharpness, cropping and language. Practical tips for photos, scans and handwriting.",
+  "lead": "OCR accuracy depends mostly on the picture. A sharp, flat and evenly lit page reads well in almost any program. These seven habits help the most.",
+  "b": [
+   [
+    "1. Take the photo from straight above",
+    "When the camera is tilted, letters at the far edge become small and slanted. Hold the phone level with the page."
+   ],
+   [
+    "2. Use even light and no flash",
+    "Flash leaves a white spot on shiny paper, and the words under it are lost. Daylight from a window is best."
+   ],
+   [
+    "3. Fill the picture with the page",
+    "More of the picture for the text means more detail in each letter. Crop away the desk and your fingers."
+   ],
+   [
+    "4. Keep it sharp",
+    "Tap the text on your phone so it focuses there. If you cannot read a word when you zoom in, OCR cannot either."
+   ],
+   [
+    "5. Flatten folds and curves",
+    "Letters bend where the paper bends. Press books open and smooth out folded receipts."
+   ],
+   [
+    "6. Send the original file",
+    "Chat apps make photos smaller to save data. Send the picture as a document, or by email, to keep its detail."
+   ],
+   [
+    "7. Expect more mistakes in handwriting",
+    "OCR is trained mostly on printed letters. Neat, separate handwriting may read well. Joined handwriting usually needs correcting by hand."
+   ],
+   [
+    "Always check numbers",
+    "A wrong letter is easy to spot in a word, but a wrong digit in an amount is not. Compare totals, dates and account numbers with the picture. When you use [[jpg-to-excel|JPG to Excel]], unclear cells are marked for you."
+   ]
+  ],
+  "rel": [
+   "image-to-text",
+   "batch-image-to-text",
+   "jpg-to-excel"
+  ]
+ },
+ "what-is-a-pdf": {
+  "n": "What is a PDF?",
+  "t": "What Is a PDF? How It Works and When to Use One",
+  "d": "PDF explained in plain words: what the format is, why it looks the same everywhere, why it is hard to edit, and when Word or JPG is a better choice.",
+  "lead": "PDF stands for Portable Document Format. It is a file that looks the same on every device, because it stores the exact place of every letter, line and picture on the page.",
+  "b": [
+   [
+    "Where does the PDF format come from?",
+    "Adobe created it and released it in 1993. In 2008 it became an open international standard, ISO 32000, so any company may make programs that read and write PDFs."
+   ],
+   [
+    "Why does a PDF look the same everywhere?",
+    "A Word document describes text that flows, so another computer can break the lines in other places. A PDF describes finished pages and can carry its own fonts."
+   ],
+   [
+    "Why is a PDF hard to edit?",
+    "It knows where the letters sit, but often not which ones form a paragraph or a table. To edit it comfortably, rebuild it as a document with [[pdf-to-word|PDF to Word]]."
+   ],
+   [
+    "What is a scanned PDF?",
+    "It is a PDF with a photo of each page inside. You cannot select its words until they are read with OCR. See [[guides/scanned-pdf-to-word|how to convert a scanned PDF]]."
+   ],
+   [
+    "When should you use a PDF?",
+    "Use it for anything finished: a contract, an invoice, a CV or a form. Keep a Word or Excel file while you are still working on it. For one page in a chat, a JPG is often easier."
+   ],
+   [
+    "What can you do with a PDF?",
+    "You can [[merge-pdf|merge several into one]], [[sign-pdf|add your signature]], [[pdf-to-jpg|save the pages as pictures]] or [[pdf-to-excel|move its tables into Excel]]."
+   ]
+  ],
+  "rel": [
+   "pdf-to-word",
+   "merge-pdf",
+   "sign-pdf"
+  ]
+ },
+ "qr-code-on-pc": {
+  "n": "How to scan a QR code on a PC",
+  "t": "How to Scan a QR Code on a Windows PC Without a Phone",
+  "d": "A QR code on your computer screen? Read it from a screenshot or saved picture on Windows, check the link safely, and learn how QR codes work.",
+  "lead": "When a QR code is already on your computer screen, you do not need your phone. Take a screenshot of the code and let a program read it.",
+  "b": [
+   [
+    "Scan a QR code from the screen",
+    "Press Windows + Shift + S and select the code. Save the picture, select it, click the panda and choose [[qr-code-scanner|QR Code Scanner]]. The link is shown as text."
+   ],
+   [
+    "Scan with the Windows Camera app",
+    "The Camera app on Windows 11 can read a code that you hold in front of the webcam. That suits a code on paper, but not one on the same screen."
+   ],
+   [
+    "Check the link before you open it",
+    "Anyone can print a QR code, and a sticker can hide the real one. Read the address first. Be careful when the name is misspelled or the page asks for a password or a payment."
+   ],
+   [
+    "How does a QR code work?",
+    "The three large squares in the corners show the scanner which way is up. The small squares between them store the text. Spare information is included, so a slightly damaged code still works."
+   ],
+   [
+    "QR code or barcode?",
+    "A barcode holds a short number in lines and is made for products. A QR code can hold a link, Wi-Fi details or a contact. To read product codes, use the [[barcode-scanner|Barcode Scanner]]."
+   ],
+   [
+    "Make your own code",
+    "With the [[qr-code-generator|QR Code Generator]] you can make a code for a link, your Wi-Fi or your contact details. Test it with two phones before printing it."
+   ]
+  ],
+  "rel": [
+   "qr-code-scanner",
+   "qr-code-generator",
+   "barcode-scanner"
+  ]
+ },
+ "heic-vs-jpg": {
+  "n": "HEIC vs JPG: what is the difference?",
+  "t": "HEIC vs JPG: Differences, Quality and When to Convert",
+  "d": "HEIC and JPG compared: file size, quality and which programs open them. When to keep iPhone photos as HEIC and when to convert them to JPG.",
+  "lead": "HEIC and JPG are both formats for photos. HEIC files are smaller at a similar quality, while JPG files open almost everywhere. That is why iPhone photos often need converting on Windows.",
+  "b": [
+   [
+    "What is HEIC?",
+    "It is the format iPhones have used for photos since 2017. It uses newer compression, so a photo takes less space on the phone."
+   ],
+   [
+    "What is JPG?",
+    "JPG is a photo format from 1992. Every browser, printer and office program can open it. JPG and JPEG are the same thing."
+   ],
+   [
+    "Which one has better quality?",
+    "At the same file size, HEIC usually looks better. At high quality settings you will hardly see a difference on a screen."
+   ],
+   [
+    "When to keep HEIC",
+    "Keep it on your phone and in your backup, where the smaller size helps."
+   ],
+   [
+    "When to convert to JPG",
+    "Convert before you upload a photo to a form, send it to someone with an older computer, or use it in a document. Select the photos and use [[heic-to-jpg|HEIC to JPG]]. The originals stay as they are."
+   ],
+   [
+    "How to make the iPhone take JPG photos",
+    "Open Settings, then Camera, then Formats, and choose Most Compatible. New photos are then saved as JPG."
+   ]
+  ],
+  "rel": [
+   "heic-to-jpg",
+   "image-to-pdf",
+   "image-to-text"
+  ]
+ },
+ "csv-vs-excel": {
+  "n": "CSV vs Excel: what is the difference?",
+  "t": "CSV vs Excel (XLSX): Differences and How to Convert Safely",
+  "d": "What a CSV file is, how it differs from an Excel workbook, why zeros and columns break, and how to convert both ways without losing data.",
+  "lead": "A CSV file holds only values, separated by commas. An Excel file is a workbook that also holds formulas, colours and several sheets. Knowing the difference prevents lost zeros and broken columns.",
+  "b": [
+   [
+    "What is a CSV file?",
+    "CSV stands for comma-separated values. It is plain text with one row on each line, so nearly every program can read it. Banks, shops and contact lists often export it."
+   ],
+   [
+    "What can Excel do that CSV cannot?",
+    "An XLSX file keeps formulas, number formats, column widths, charts and more than one sheet. Saving as CSV throws all of that away and keeps the values."
+   ],
+   [
+    "Why does my CSV open in one column?",
+    "Some countries use a semicolon between values because the comma is the decimal sign. When the file and your Windows region differ, Excel puts everything in the first column. [[csv-to-excel|CSV to Excel]] finds the right separator."
+   ],
+   [
+    "Why do zeros at the front disappear?",
+    "Excel reads 0712 as the number 712. Phone numbers and codes are damaged as soon as you save the file. Convert the CSV first, so that such values are kept as text."
+   ],
+   [
+    "Which one should you send?",
+    "Send CSV when another program will import it. Send Excel when a person will read it. For a finished table that nobody should change, use [[excel-to-pdf|Excel to PDF]]."
+   ],
+   [
+    "How to get a table into either one",
+    "From a PDF, use [[pdf-to-csv|PDF to CSV]] or [[pdf-to-excel|PDF to Excel]]. From a photo, use [[jpg-to-excel|JPG to Excel]]."
+   ]
+  ],
+  "rel": [
+   "csv-to-excel",
+   "excel-to-csv",
+   "pdf-to-csv"
+  ]
+ },
+ "word-to-pdf-on-windows": {
+  "n": "How to convert Word to PDF on Windows",
+  "t": "How to Convert Word to PDF on Windows, With or Without Word",
+  "d": "Save a Word document as a PDF on Windows: from Word itself, with Microsoft Print to PDF, or without Word installed. When to use each way.",
+  "lead": "If you have Microsoft Word, you can already make PDFs. If you do not, or if you have a pile of documents, there are other ways.",
+  "b": [
+   [
+    "1. From Microsoft Word",
+    "Open the document, choose File, then Save As, and pick PDF as the file type. This gives the closest match, because Word made the document."
+   ],
+   [
+    "2. Microsoft Print to PDF",
+    "Windows 10 and 11 have a printer called Microsoft Print to PDF. Any program that can print can use it. Links in the document may stop working, because the file is made like a printed page."
+   ],
+   [
+    "3. Without Word, or many files at once",
+    "Select the documents in File Explorer, click the panda and choose [[word-to-pdf|Word to PDF]]. DOCX files convert without Word. When Word is installed, the panda uses it for the best match."
+   ],
+   [
+    "Check these before you send it",
+    "Accept or reject tracked changes, remove comments, and look at the last page for a single stray line. Then open the PDF once."
+   ],
+   [
+    "Excel and PowerPoint work the same way",
+    "Use [[excel-to-pdf|Excel to PDF]] to fit wide sheets to the page, and [[ppt-to-pdf|PPT to PDF]] for one page per slide."
+   ],
+   [
+    "Need to change the PDF later?",
+    "Keep the Word file. If it is lost, [[pdf-to-word|PDF to Word]] gives you an editable copy."
+   ]
+  ],
+  "rel": [
+   "word-to-pdf",
+   "excel-to-pdf",
+   "ppt-to-pdf"
+  ]
  }
 }

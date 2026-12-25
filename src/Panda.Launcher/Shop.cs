@@ -53,7 +53,7 @@ public static class Log { public static void Write(object o) { try { Directory.C
 
 public static class Shop
 {
-    public static string Site = "https://imagetotextonline.co.ke";   // only the self-test may change this
+    public static string Site = "https://www.imagetotextonline.co.ke";   // only the self-test may change this
     public static readonly string Mine = typeof(Shop).Assembly.GetName().Version.ToString(3);
     static readonly HttpClient Http = Make(); static HttpClient Make() { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; var h = new HttpClient { Timeout = TimeSpan.FromSeconds(30) }; h.DefaultRequestHeaders.UserAgent.ParseAdd("PandaLauncher/" + Mine); return h; }
     static readonly HttpClient Big = MakeBig(); static HttpClient MakeBig() { var h = new HttpClient { Timeout = Timeout.InfiniteTimeSpan }; h.DefaultRequestHeaders.UserAgent.ParseAdd("PandaLauncher/" + Mine); return h; }

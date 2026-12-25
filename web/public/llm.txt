@@ -1,0 +1,78 @@
+# ImageToText Panda
+
+> A Windows 10 and 11 app with 33 tools that extract text from images (OCR), convert PDF, Word, Excel, PowerPoint and image files, and sign PDFs. Files are converted on the user's own computer and are not uploaded. It costs Ksh 200 or $2 once, with no subscription and no daily limits. Made by Blaire Gedi (https://x.com/BlaireGedi).
+
+Important facts:
+
+- It is a paid Windows app, not a free online converter. It does not run on Mac, phones or tablets.
+- It reads printed text in 50 languages. Handwriting and blurry photos can contain mistakes.
+- Sign PDF adds a visible signature. It is not a certificate-based digital signature.
+- Payment is by M-PESA or card through Paystack. The download link arrives by email.
+
+## Pictures
+
+- [Image to Text](https://www.imagetotextonline.co.ke/image-to-text): Extract text from any image on Windows 10 and 11. Reads photos, scans and screenshots in 50 languages, works offline and has no daily limit.
+- [JPG to Word](https://www.imagetotextonline.co.ke/jpg-to-word): Convert JPG to Word on Windows 10 and 11. Turn photos and scans into editable DOCX files with real paragraphs and tables. Nothing is uploaded.
+- [JPG to Excel](https://www.imagetotextonline.co.ke/jpg-to-excel): Convert a JPG or photo of a table to Excel on Windows. Get real rows, columns and numbers in XLSX, with unclear cells marked. Works offline.
+- [Image to PDF](https://www.imagetotextonline.co.ke/image-to-pdf): Convert images to PDF on Windows. Combine JPG, PNG and HEIC photos into one A4 PDF, choose the order and add no watermark. Works offline.
+- [Image Translator](https://www.imagetotextonline.co.ke/image-translator): Translate the text in an image or screenshot on Windows. English to Swahili, French, Arabic and more, with the original beside it. Works offline.
+- [Batch Image to Text](https://www.imagetotextonline.co.ke/batch-image-to-text): Extract text from hundreds of images at once on Windows. Bulk OCR with no upload queue, credits or daily limit. One text file for every picture.
+- [HEIC to JPG](https://www.imagetotextonline.co.ke/heic-to-jpg): Convert HEIC to JPG on Windows 10 and 11, one photo or a whole album. High quality, no extension to install and no upload. Works offline.
+- [QR Code Scanner](https://www.imagetotextonline.co.ke/qr-code-scanner): Scan a QR code on your PC from a picture or screenshot. See the full link before you open it. Works offline on Windows 10 and 11, no phone needed.
+- [Barcode Scanner](https://www.imagetotextonline.co.ke/barcode-scanner): Read barcodes from a photo on Windows. Supports EAN, UPC, Code 128, Code 39, ITF, Codabar and PDF417. No scanner to buy, and it works offline.
+- [Invert Image](https://www.imagetotextonline.co.ke/invert-image): Invert the colors of a JPG or PNG on Windows in one click. Make dark scans light and preview film negatives. Many pictures at once, offline.
+
+## PDF files
+
+- [PDF to Word](https://www.imagetotextonline.co.ke/pdf-to-word): Convert PDF to Word on Windows 10 and 11 without uploading it. Keeps fonts, colors and tables, and reads scanned pages. No page limit.
+- [PDF to Excel](https://www.imagetotextonline.co.ke/pdf-to-excel): Convert PDF to Excel on Windows. Extract tables to XLSX with real numbers, join tables across pages and read scans. Offline, no page limit.
+- [PDF to Text](https://www.imagetotextonline.co.ke/pdf-to-text): Extract text from any PDF on Windows, including scanned PDFs. Copy it or save a TXT file. Works offline with no page limit and no upload.
+- [Sign PDF](https://www.imagetotextonline.co.ke/sign-pdf): Sign a PDF on Windows without printing or uploading it. Type your name for nine signature styles, draw it, or use a photo, then add the date.
+- [Merge PDF](https://www.imagetotextonline.co.ke/merge-pdf): Merge PDF files into one on Windows 10 and 11. Choose the order, keep the quality and add no watermark. Works offline with no file limit.
+- [PDF to JPG](https://www.imagetotextonline.co.ke/pdf-to-jpg): Convert PDF to JPG on Windows. Save every page as a sharp image at 200 DPI or higher, offline, with no page limit and no watermark.
+- [PDF to CSV](https://www.imagetotextonline.co.ke/pdf-to-csv): Convert PDF to CSV on Windows. Extract tables as clean UTF-8 data for accounting software, databases and scripts. Reads scans, works offline.
+- [PDF to HTML](https://www.imagetotextonline.co.ke/pdf-to-html): Convert PDF to HTML on Windows. Text stays selectable, tables become real HTML tables and everything is in one file. Works offline.
+- [Bank Statement Converter](https://www.imagetotextonline.co.ke/bank-statement-converter): Convert bank and M-PESA statements from PDF to Excel on Windows. Balances are checked row by row, and your statement is never uploaded.
+
+## Office files
+
+- [Word to PDF](https://www.imagetotextonline.co.ke/word-to-pdf): Convert Word to PDF on Windows without opening Word. Turn DOCX files into PDFs, several at once, offline and with no watermark.
+- [Excel to PDF](https://www.imagetotextonline.co.ke/excel-to-pdf): Convert Excel to PDF on Windows with wide sheets fitted to the page. Works on XLSX without Excel, several workbooks at once, offline.
+- [PPT to PDF](https://www.imagetotextonline.co.ke/ppt-to-pdf): Convert PowerPoint to PDF on Windows, one page for each slide. Works on PPTX without PowerPoint, offline, with no upload and no watermark.
+- [Word to JPG](https://www.imagetotextonline.co.ke/word-to-jpg): Convert Word to JPG on Windows, one sharp picture for each page. Good for WhatsApp notices. Works on DOCX without Word, offline.
+- [Excel to JPG](https://www.imagetotextonline.co.ke/excel-to-jpg): Convert Excel to JPG on Windows. Turn a price list or table into a clear picture for WhatsApp and social media. No Excel needed, works offline.
+- [Word to Excel](https://www.imagetotextonline.co.ke/word-to-excel): Convert Word to Excel on Windows. Move tables from DOCX to XLSX with real cells and numbers, ready for formulas. Works offline.
+- [Excel to CSV](https://www.imagetotextonline.co.ke/excel-to-csv): Convert Excel to CSV on Windows. Save every sheet of an XLSX file as clean UTF-8 CSV without opening Excel. Works offline.
+- [CSV to Excel](https://www.imagetotextonline.co.ke/csv-to-excel): Convert CSV to Excel on Windows. Finds the separator, keeps leading zeros and long numbers, and handles up to 1,048,576 rows. Works offline.
+
+## Text, codes and links
+
+- [Text to PDF](https://www.imagetotextonline.co.ke/text-to-pdf): Convert text to PDF on Windows. Type, paste, open a TXT file or highlight text in your browser. Clean A4 pages, searchable, no watermark.
+- [Text to Word](https://www.imagetotextonline.co.ke/text-to-word): Convert text to Word on Windows. Turn a TXT file, pasted words or highlighted browser text into an editable DOCX file. Works without Word.
+- [Text to Image](https://www.imagetotextonline.co.ke/text-to-image): Convert text to an image on Windows. Make a clean PNG of your words for WhatsApp status and social media. Pick size and colors, no watermark.
+- [QR Code Generator](https://www.imagetotextonline.co.ke/qr-code-generator): Create QR codes on Windows for links, Wi-Fi and contacts. Save PNG or SVG. The codes never expire, have no tracking and need no sign-up.
+- [HTML to PDF](https://www.imagetotextonline.co.ke/html-to-pdf): Convert HTML to PDF on Windows. Paste a web address or select an HTML file and get a PDF with selectable text, no adverts added, no watermark.
+- [Download Image](https://www.imagetotextonline.co.ke/download-image): Download images from websites on Windows. Click a picture in your browser, then save it in full size to your folder. Free-to-use search included.
+
+## Guides
+
+- [How to copy text from an image on Windows](https://www.imagetotextonline.co.ke/guides/copy-text-from-image-windows): Three ways to copy text from a picture on Windows 10 and 11: Snipping Tool, OneNote and an offline converter. When each one is the right choice.
+- [What is OCR?](https://www.imagetotextonline.co.ke/guides/what-is-ocr): OCR explained in plain words: how a computer turns a photo or scan into text, what it does well, and where mistakes come from.
+- [How to put an M-PESA statement into Excel](https://www.imagetotextonline.co.ke/guides/mpesa-statement-to-excel): Turn your M-PESA PDF statement into an Excel sheet with money in, money out and balance in separate columns, without uploading it.
+- [How to turn a photo of a table into Excel](https://www.imagetotextonline.co.ke/guides/photo-of-table-to-excel): Get a printed table into Excel from a photo: how to take the picture, convert it, and check the result in a few minutes.
+- [How to sign a PDF without printing it](https://www.imagetotextonline.co.ke/guides/sign-pdf-without-printing): Put your signature on a PDF on Windows: draw it, type it or use a photo. Also learn when a visible signature is not enough.
+- [How to convert files without uploading them](https://www.imagetotextonline.co.ke/guides/convert-files-without-uploading): Why some documents should not go to online converters, how to tell where a file goes, and how to convert on your own Windows computer.
+- [How to convert JPG to Word](https://www.imagetotextonline.co.ke/guides/convert-jpg-to-word): Three ways to turn a JPG or photo into an editable Word document on Windows: Google Docs, OneNote and an offline converter, with the limits of each.
+- [How to convert a scanned PDF to Word](https://www.imagetotextonline.co.ke/guides/scanned-pdf-to-word): A scanned PDF is a picture, so Word cannot edit it directly. How to check if yours is a scan and turn it into an editable Word file on Windows.
+- [How to get fewer OCR mistakes](https://www.imagetotextonline.co.ke/guides/ocr-accuracy): Why OCR misreads letters and how to avoid it: light, angle, sharpness, cropping and language. Practical tips for photos, scans and handwriting.
+- [What is a PDF?](https://www.imagetotextonline.co.ke/guides/what-is-a-pdf): PDF explained in plain words: what the format is, why it looks the same everywhere, why it is hard to edit, and when Word or JPG is a better choice.
+- [How to scan a QR code on a PC](https://www.imagetotextonline.co.ke/guides/qr-code-on-pc): A QR code on your computer screen? Read it from a screenshot or saved picture on Windows, check the link safely, and learn how QR codes work.
+- [HEIC vs JPG: what is the difference?](https://www.imagetotextonline.co.ke/guides/heic-vs-jpg): HEIC and JPG compared: file size, quality and which programs open them. When to keep iPhone photos as HEIC and when to convert them to JPG.
+- [CSV vs Excel: what is the difference?](https://www.imagetotextonline.co.ke/guides/csv-vs-excel): What a CSV file is, how it differs from an Excel workbook, why zeros and columns break, and how to convert both ways without losing data.
+- [How to convert Word to PDF on Windows](https://www.imagetotextonline.co.ke/guides/word-to-pdf-on-windows): Save a Word document as a PDF on Windows: from Word itself, with Microsoft Print to PDF, or without Word installed. When to use each way.
+
+## Optional
+
+- [All tools](https://www.imagetotextonline.co.ke/tools)
+- [About](https://www.imagetotextonline.co.ke/about)
+- [Privacy policy](https://www.imagetotextonline.co.ke/privacy)
