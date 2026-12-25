@@ -1,0 +1,4 @@
+// the website's own pages on this computer, under their own address
+import https from 'node:https'; import fs from 'node:fs'; import path from 'node:path';
+const D = path.resolve('web/public'), T = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
+https.createServer({ pfx: fs.readFileSync('film.pfx'), passphrase: 'film' }, (q, r) => { let p = decodeURIComponent(new URL(q.url, 'https://x').pathname); if (p === '/') p = '/index'; let f = path.join(D, p); if (!path.extname(f)) f += '.html'; if (!f.startsWith(D) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f)); }).listen(443);
