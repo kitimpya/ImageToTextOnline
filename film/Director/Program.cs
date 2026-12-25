@@ -1,4 +1,4 @@
-using System.Diagnostics; using System.Runtime.InteropServices; using System.Text; using System.Windows; using System.Windows.Automation;
+using System.Diagnostics; using System.Runtime.InteropServices; using System.Text; using System.IO; using System.Windows; using System.Windows.Automation;
 /// <summary>Uses the installed panda app like a person: it moves the real mouse, clicks and types, and writes down when everything happened.</summary>
 static class Director
 {
@@ -52,7 +52,7 @@ static class Director
     {
         SetProcessDpiAwarenessContext(-4); panda = Process.GetProcessesByName("ImageToTextPanda").First().Id; foreach (var t in Tops()) if (t.Class.Contains("CASCADIA") || t.Class == "ConsoleWindowClass") ShowWindow(t.H, 0);
         Process.Start(new ProcessStartInfo("explorer.exe", "shell:Personal")); (folder, _) = Until(t => t.Class == "CabinetWClass", 20, "the Documents window"); GetWindowThreadProcessId(folder, out var fp); folderPid = (int)fp; Place(folder, 60, 40, 1190, 930); Wait(1.5);
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")); foreach (dynamic w in shell.Windows()) try { w.Document.CurrentViewMode = 1; w.Document.IconSize = 96; w.Document.SortColumns = "prop:System.ItemNameDisplay;"; } catch (Exception e) { Console.WriteLine(e.Message); } Wait(4); SetCursorPos(1500, 860); Wait(.5); Shot("film-start.png");
+        dynamic shell = Activator.CreateInstance(System.Type.GetTypeFromProgID("Shell.Application")); foreach (dynamic w in shell.Windows()) try { w.Document.CurrentViewMode = 1; w.Document.IconSize = 96; w.Document.SortColumns = "prop:System.ItemNameDisplay;"; } catch (Exception e) { Console.WriteLine(e.Message); } Wait(4); SetCursorPos(1500, 860); Wait(.5); Shot("film-start.png");
         var rec = Process.Start(new ProcessStartInfo("ffmpeg", "-hide_banner -loglevel warning -y -f gdigrab -framerate 30 -draw_mouse 1 -i desktop -copyts -c:v libx264 -preset ultrafast -crf 9 -pix_fmt yuv420p film.mkv") { UseShellExecute = false, RedirectStandardInput = true }); Wait(3);
 
         Scene("excel", () => { Wait(1.2); Pick("Prices.jpg"); Wait(.7); OpenPanda(); Wait(1.0); Slot(-72, 72, "More Tools"); var b = App("JPG to Excel", r => r.Height > 70); Wait(1.0); Click(b, "JPG to Excel"); App("Open File", null, 60); Mark("result"); Wait(1.6); var h = OpenResult("Prices.xlsx", t => t.Contains("Prices"), c => c.StartsWith("SAL")); Wait(3.2); Mark("cut"); CloseIt(h); if (Has("Close")) Click(App("Close"), "Close"); Wait(1); });
