@@ -13,6 +13,7 @@ A small website that sells ImageToText Panda: landing page, Paystack checkout, d
 | `PADDLE_API_KEY` | Optional. From Paddle, Developer tools, Authentication. Permission to read and write transactions |
 | `PADDLE_CLIENT_TOKEN` | Client-side token from the same page |
 | `PADDLE_PRICE_ID` | The $2 price, starts with `pri_` |
+| `PADDLE_WEBHOOK_SECRET` | The secret key of the notification destination (starts with `pdl_ntfset_`) |
 | `PADDLE_TESTER` | Only for the sandbox: the one email address that may pay with test cards |
 | `RESEND_API_KEY` | From Resend, API Keys, with sending access |
 | `EMAIL_FROM` | Such as `ImageToText Panda <panda@example.com>`, on a domain verified in Resend |
@@ -24,7 +25,9 @@ A small website that sells ImageToText Panda: landing page, Paystack checkout, d
 
 **Paystack webhook** is optional. The shop checks unfinished orders with Paystack every two minutes. If this Paystack account has no other webhook, set it to `SITE_URL/api/paystack/webhook` for faster emails.
 
-**Paddle** takes the dollar payments when its settings are there; otherwise Paystack does. Set the default payment link in Paddle to `SITE_URL/checkout`. The webhook `SITE_URL/api/paddle/webhook` (event `transaction.completed`) is optional, because every payment is checked with Paddle itself.
+**Paddle** takes the dollar payments when its settings are there; otherwise Paystack does. The API key decides sandbox or live, so going live means new values, not new code: a live API key, a `live_` token, the live price and the live webhook secret. If the two keys do not belong together, Paddle stays off. Set the default payment link in Paddle to `SITE_URL/checkout`.
+
+Webhook: `SITE_URL/api/paddle/webhook`, events `transaction.paid` and `transaction.completed`. It must be signed and come from Paddle's addresses. It only speeds things up: every payment is checked with Paddle itself, and open orders are checked every two minutes. There are no subscriptions, because the app is one payment.
 
 **Test:** `npm test` runs a full purchase with pretend services.
 
