@@ -68,3 +68,8 @@ if ($('#demo')) {
   let doze; addEventListener('pointermove', e => { const r = panda.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height * .54, d = Math.hypot(x, y) || 1, k = Math.min(1, d / 160); wheel.classList.add('awake'); pupil.setAttribute('transform', `translate(${x / d * 9 * k} ${y / d * 9 * k})`); clearTimeout(doze); doze = setTimeout(() => wheel.classList.remove('awake'), 1800); }, { passive: true });
   choose(F[0], true); hint.textContent = 'Try it. Click a tool';
 }
+
+// ---------- dark page and the ruler ----------
+const root = document.documentElement; $('#mode')?.addEventListener('click', () => { const dark = root.dataset.theme !== 'dark'; if (dark) root.dataset.theme = 'dark'; else delete root.dataset.theme; try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch { } });
+const mk = $('#mk'); if (mk) { let due = 0; const go = () => { due = 0; const k = Math.min(1, scrollY / Math.max(1, root.scrollHeight - innerHeight)); mk.textContent = String(Math.round(k * 100)).padStart(3, '0') + '%'; mk.style.transform = `translateY(${k * (innerHeight - 74)}px)`; }; addEventListener('scroll', () => due ||= requestAnimationFrame(go), { passive: true }); addEventListener('resize', go); go(); }
+$$('.menu a').forEach(a => a.addEventListener('click', () => a.closest('details').open = false));

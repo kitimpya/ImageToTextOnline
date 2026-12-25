@@ -1,167 +1,167 @@
 {
-"image-to-text": {
-"n": "Image to Text",
-"s": "Copy the words out of any picture",
-"g": "pic"
-},
-"jpg-to-word": {
-"n": "JPG to Word",
-"s": "An editable Word file from a photo",
-"g": "pic"
-},
-"jpg-to-excel": {
-"n": "JPG to Excel",
-"s": "A photographed table becomes a sheet",
-"g": "pic"
-},
-"image-to-pdf": {
-"n": "Image to PDF",
-"s": "One picture or many in a single PDF",
-"g": "pic"
-},
-"image-translator": {
-"n": "Image Translator",
-"s": "Reads a picture and translates it",
-"g": "pic"
-},
-"batch-image-to-text": {
-"n": "Batch Image to Text",
-"s": "A whole folder of pictures at once",
-"g": "pic"
-},
-"heic-to-jpg": {
-"n": "HEIC to JPG",
-"s": "Makes iPhone photos open anywhere",
-"g": "pic"
-},
-"qr-code-scanner": {
-"n": "QR Code Scanner",
-"s": "Reads a QR code from a picture",
-"g": "pic"
-},
-"barcode-scanner": {
-"n": "Barcode Scanner",
-"s": "Reads a product barcode",
-"g": "pic"
-},
-"invert-image": {
-"n": "Invert Image",
-"s": "Swaps the colours of a picture",
-"g": "pic"
-},
-"pdf-to-word": {
-"n": "PDF to Word",
-"s": "Keeps fonts, colours and tables",
-"g": "pdf"
-},
-"pdf-to-excel": {
-"n": "PDF to Excel",
-"s": "Moves the tables into a sheet",
-"g": "pdf"
-},
-"pdf-to-text": {
-"n": "PDF to Text",
-"s": "Works on scanned pages too",
-"g": "pdf"
-},
-"sign-pdf": {
-"n": "Sign PDF",
-"s": "Draw, type or photograph it",
-"g": "pdf"
-},
-"merge-pdf": {
-"n": "Merge PDF",
-"s": "Joins files in the order you choose",
-"g": "pdf"
-},
-"pdf-to-jpg": {
-"n": "PDF to JPG",
-"s": "Every page as a picture",
-"g": "pdf"
-},
-"pdf-to-csv": {
-"n": "PDF to CSV",
-"s": "Tables as plain data",
-"g": "pdf"
-},
-"pdf-to-html": {
-"n": "PDF to HTML",
-"s": "Turns a PDF into a web page",
-"g": "pdf"
-},
-"bank-statement-converter": {
-"n": "Bank Statement Converter",
-"s": "Transactions in Excel, checked",
-"g": "pdf"
-},
-"word-to-pdf": {
-"n": "Word to PDF",
-"s": "Ready to send or print",
-"g": "off"
-},
-"excel-to-pdf": {
-"n": "Excel to PDF",
-"s": "Fits wide sheets on the page",
-"g": "off"
-},
-"ppt-to-pdf": {
-"n": "PPT to PDF",
-"s": "One page for each slide",
-"g": "off"
-},
-"word-to-jpg": {
-"n": "Word to JPG",
-"s": "Every page as a picture",
-"g": "off"
-},
-"excel-to-jpg": {
-"n": "Excel to JPG",
-"s": "Share a sheet as a picture",
-"g": "off"
-},
-"word-to-excel": {
-"n": "Word to Excel",
-"s": "Moves the tables into a sheet",
-"g": "off"
-},
-"excel-to-csv": {
-"n": "Excel to CSV",
-"s": "One file for each sheet",
-"g": "off"
-},
-"csv-to-excel": {
-"n": "CSV to Excel",
-"s": "Keeps codes such as 007 intact",
-"g": "off"
-},
-"text-to-pdf": {
-"n": "Text to PDF",
-"s": "Type or paste, then save",
-"g": "txt"
-},
-"text-to-word": {
-"n": "Text to Word",
-"s": "A clean Word file",
-"g": "txt"
-},
-"text-to-image": {
-"n": "Text to Image",
-"s": "A neat picture of your text",
-"g": "txt"
-},
-"qr-code-generator": {
-"n": "QR Code Generator",
-"s": "For links, Wi-Fi and contacts",
-"g": "txt"
-},
-"html-to-pdf": {
-"n": "HTML to PDF",
-"s": "Saves a web page by its address",
-"g": "txt"
-},
-"download-image": {
-"n": "Download Image",
-"s": "Finds a large, free-to-use picture",
-"g": "txt"
-}
+ "image-to-text": {
+  "n": "Image to Text",
+  "s": "Copy the words out of any picture",
+  "g": "pic"
+ },
+ "jpg-to-word": {
+  "n": "JPG to Word",
+  "s": "An editable Word file from a photo",
+  "g": "pic"
+ },
+ "jpg-to-excel": {
+  "n": "JPG to Excel",
+  "s": "A photographed table becomes a sheet",
+  "g": "pic"
+ },
+ "image-to-pdf": {
+  "n": "Image to PDF",
+  "s": "One picture or many in a single PDF",
+  "g": "pic"
+ },
+ "image-translator": {
+  "n": "Image Translator",
+  "s": "Reads a picture and translates it",
+  "g": "pic"
+ },
+ "batch-image-to-text": {
+  "n": "Batch Image to Text",
+  "s": "A whole folder of pictures at once",
+  "g": "pic"
+ },
+ "heic-to-jpg": {
+  "n": "HEIC to JPG",
+  "s": "Makes iPhone photos open anywhere",
+  "g": "pic"
+ },
+ "qr-code-scanner": {
+  "n": "QR Code Scanner",
+  "s": "Reads a QR code from a picture",
+  "g": "pic"
+ },
+ "barcode-scanner": {
+  "n": "Barcode Scanner",
+  "s": "Reads a product barcode",
+  "g": "pic"
+ },
+ "invert-image": {
+  "n": "Invert Image",
+  "s": "Swaps the colours of a picture",
+  "g": "pic"
+ },
+ "pdf-to-word": {
+  "n": "PDF to Word",
+  "s": "Keeps fonts, colours and tables",
+  "g": "pdf"
+ },
+ "pdf-to-excel": {
+  "n": "PDF to Excel",
+  "s": "Moves the tables into a sheet",
+  "g": "pdf"
+ },
+ "pdf-to-text": {
+  "n": "PDF to Text",
+  "s": "Works on scanned pages too",
+  "g": "pdf"
+ },
+ "sign-pdf": {
+  "n": "Sign PDF",
+  "s": "Type, draw or photograph it",
+  "g": "pdf"
+ },
+ "merge-pdf": {
+  "n": "Merge PDF",
+  "s": "Joins files in the order you choose",
+  "g": "pdf"
+ },
+ "pdf-to-jpg": {
+  "n": "PDF to JPG",
+  "s": "Every page as a picture",
+  "g": "pdf"
+ },
+ "pdf-to-csv": {
+  "n": "PDF to CSV",
+  "s": "Tables as plain data",
+  "g": "pdf"
+ },
+ "pdf-to-html": {
+  "n": "PDF to HTML",
+  "s": "Turns a PDF into a web page",
+  "g": "pdf"
+ },
+ "bank-statement-converter": {
+  "n": "Bank Statement Converter",
+  "s": "Transactions in Excel, checked",
+  "g": "pdf"
+ },
+ "word-to-pdf": {
+  "n": "Word to PDF",
+  "s": "Ready to send or print",
+  "g": "off"
+ },
+ "excel-to-pdf": {
+  "n": "Excel to PDF",
+  "s": "Fits wide sheets on the page",
+  "g": "off"
+ },
+ "ppt-to-pdf": {
+  "n": "PPT to PDF",
+  "s": "One page for each slide",
+  "g": "off"
+ },
+ "word-to-jpg": {
+  "n": "Word to JPG",
+  "s": "Every page as a picture",
+  "g": "off"
+ },
+ "excel-to-jpg": {
+  "n": "Excel to JPG",
+  "s": "Share a sheet as a picture",
+  "g": "off"
+ },
+ "word-to-excel": {
+  "n": "Word to Excel",
+  "s": "Moves the tables into a sheet",
+  "g": "off"
+ },
+ "excel-to-csv": {
+  "n": "Excel to CSV",
+  "s": "One file for each sheet",
+  "g": "off"
+ },
+ "csv-to-excel": {
+  "n": "CSV to Excel",
+  "s": "Keeps codes such as 007 intact",
+  "g": "off"
+ },
+ "text-to-pdf": {
+  "n": "Text to PDF",
+  "s": "Type or paste, then save",
+  "g": "txt"
+ },
+ "text-to-word": {
+  "n": "Text to Word",
+  "s": "A clean Word file",
+  "g": "txt"
+ },
+ "text-to-image": {
+  "n": "Text to Image",
+  "s": "A neat picture of your text",
+  "g": "txt"
+ },
+ "qr-code-generator": {
+  "n": "QR Code Generator",
+  "s": "For links, Wi-Fi and contacts",
+  "g": "txt"
+ },
+ "html-to-pdf": {
+  "n": "HTML to PDF",
+  "s": "Saves a web page by its address",
+  "g": "txt"
+ },
+ "download-image": {
+  "n": "Download Image",
+  "s": "Saves the picture you clicked online",
+  "g": "txt"
+ }
 }
