@@ -56,16 +56,23 @@ public static class Ocr
 
     public static PageWords Read(string file, ConvertJob job, bool table = false) { using var im = Img.Load(file); return Read(im, job, table); }
 
-    public static PageWords Read(IMagickImage<byte> im, ConvertJob job, bool table = false, double scale = 1)
+    /// <summary>Text on a screen is upright but small, so it is made larger and only turned when it cannot be read as it is.</summary>
+    public static PageWords ReadScreen(IMagickImage<byte> im, ConvertJob job)
+    {
+        im.BackgroundColor = MagickColors.White; im.Alpha(AlphaAction.Remove); using (var px = im.GetPixels()) im.BorderColor = px.GetPixel(0, 0).ToColor(); im.Border(12); im.ResetPage(); double k = Math.Clamp(2400.0 / Math.Max(im.Width, im.Height), 1, 2); if (k > 1) im.Resize(new Percentage(k * 100)); return Read(im, job, false, 1 / k, true);
+    }
+
+    public static PageWords Read(IMagickImage<byte> im, ConvertJob job, bool table = false, double scale = 1, bool upright = false)
     {
         Interlocked.Increment(ref active);
         try
         {
             job.Report(0.1, "Preparing the picture…"); im.BackgroundColor = MagickColors.White; im.Alpha(AlphaAction.Remove); im.ColorSpace = ColorSpace.sRGB; im.Depth = 8; double k = scale;
             if (Math.Max(im.Width, im.Height) > 3200) { double d = 3200.0 / Math.Max(im.Width, im.Height); im.Resize(new Percentage(d * 100)); k /= d; }
-            var code = job.OcrLanguages is "ar" or "ru" or "hi" ? job.OcrLanguages : "fast"; int turn = Turns(im); if (turn > 0) { im.Rotate(360 - 90 * turn); im.ResetPage(); }
+            var code = job.OcrLanguages is "ar" or "ru" or "hi" ? job.OcrLanguages : "fast"; int turn = upright ? 0 : Turns(im); if (turn > 0) { im.Rotate(360 - 90 * turn); im.ResetPage(); }
             var res = Run(code); double q = Quality(res);
             if (turn > 0 && q < .8) { im.Rotate(90 * turn); im.ResetPage(); var r0 = Run(code); if (Quality(r0) >= q) (res, q) = (r0, Quality(r0)); else { im.Rotate(360 - 90 * turn); im.ResetPage(); } }
+            if (upright && q < .8 && (turn = Turns(im)) > 0) { im.Rotate(360 - 90 * turn); im.ResetPage(); var r0 = Run(code); if (Quality(r0) > q) (res, q) = (r0, Quality(r0)); else { im.Rotate(90 * turn); im.ResetPage(); } }
             if (code == "fast" && Sharp && q < .93 && res.Count > 0) { job.Report(0.55, "Taking a closer look…"); var r1 = Run("best"); if (Quality(r1) > q) res = r1; }
             job.Report(0.9, "Arranging the text…"); return Words(res, im, k, table);
         }

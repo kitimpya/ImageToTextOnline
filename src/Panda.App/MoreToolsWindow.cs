@@ -86,7 +86,7 @@ public class MoreToolsWindow : Floating
         int Recent(ToolDef t) { int i = s.Recent.IndexOf(t.Id); return i < 0 ? 999 : i; } bool Fits(ToolDef t) => Controller.Files.Count > 0 && t.Compatible(Controller.Files);
         if (!q) { l = cat switch { "All" => l, "Favourites" => l.Where(t => s.Favourites.Contains(t.Id)), "Recently Used" => l.Where(t => s.Recent.Contains(t.Id)).OrderBy(Recent), _ => l.Where(t => t.Categories.Contains(cat)) }; l = s.Sort switch { "Most Used" => l.OrderByDescending(t => s.Used.GetValueOrDefault(t.Id)), "Recently Used" => l.OrderBy(Recent), "Favourites" => l.OrderByDescending(t => s.Favourites.Contains(t.Id)), "Compatible Tools" => l.OrderByDescending(Fits), _ => l }; }
         shown = [.. l]; cards.Clear(); grid.Children.Clear(); pick = -1; gridTitle.Text = q ? shown.Count == 0 ? "No tools found" : "Search results" : cat == "All" ? "All Tools" : cat == "Favourites" && shown.Count == 0 ? "Tap a star to add favourites" : cat == "Recently Used" && shown.Count == 0 ? "Nothing used yet" : cat;
-        foreach (var t in shown) { var c = Card(t); if (Controller.Text != null && t.Input is not (InputKind.FilesOrText or InputKind.QrForm or InputKind.OnlineSearch)) c.Opacity = .55; if (Controller.Files.Count > 0 && t.Input is not (InputKind.QrForm or InputKind.OnlineSearch) && !Fits(t)) c.Opacity = .55; cards.Add(c); grid.Children.Add(c); } if (q && shown.Count > 0) Highlight(0);
+        foreach (var t in shown) { var c = Card(t); if (Controller.Text != null && t.Input != InputKind.FilesOrText && !t.NoFiles) c.Opacity = .55; if (Controller.Files.Count > 0 && !t.NoFiles && !Fits(t)) c.Opacity = .55; cards.Add(c); grid.Children.Add(c); } if (q && shown.Count > 0) Highlight(0);
     }
     Tap Card(ToolDef t)
     {

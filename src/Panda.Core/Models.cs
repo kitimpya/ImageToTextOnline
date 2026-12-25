@@ -13,7 +13,7 @@ public class ConvertJob
     public string OutputFolder;              // null = beside the original
     public string OcrLanguages = "auto";
     public string Password;
-    public object Extra;                     // a picture chosen in Download Image
+    public object Extra;                     // a picture chosen in Download Image, signatures, or a part of the screen
     public IProgress<(double Fraction, string Message)> Progress;
     public CancellationToken Cancel;
     public void Report(double f, string m) { Cancel.ThrowIfCancellationRequested(); Progress?.Report((Math.Clamp(f, 0, 1), m)); }
@@ -30,13 +30,15 @@ public class ConvertResult
     public List<(string File, string Reason)> Failed = [];
 }
 
-public enum InputKind { Files, FilesOrText, FilesOrUrl, QrForm, OnlineSearch }
+public enum InputKind { Files, FilesOrText, FilesOrUrl, QrForm, OnlineSearch, Screen }
 
 public class ToolDef
 {
     public string Id, Name, Description, Icon, Color;
     public string[] Categories = [], Keywords = [], Extensions = [];
     public InputKind Input = InputKind.Files;
+    /// <summary>True for tools that never look at the selected files.</summary>
+    public bool NoFiles => Input is InputKind.QrForm or InputKind.OnlineSearch or InputKind.Screen;
     public int MinFiles = 1;
     /// <summary>True when all selected files go into one output, such as Merge PDF.</summary>
     public bool Combine;

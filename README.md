@@ -2,7 +2,7 @@
 
 A panda that floats on the Windows desktop and converts files in one click. Select a file, click the panda, pick a tool.
 
-- `src/Panda.Core`: the 33 tools. `Tools.cs` is the one list that everything uses.
+- `src/Panda.Core`: the 34 tools. `Tools.cs` is the one list that everything uses.
 - `src/Panda.App`: the panda, circle, More Tools panel, results, settings.
 - `src/Panda.Tests`: runs every tool on sample files and checks the content of the result.
 - `installer/panda.nsi`: the installer.

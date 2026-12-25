@@ -26,6 +26,9 @@ async Task Fails<E>(string label, Func<Task> a) where E : Exception { try { awai
 
 void Check(string n, bool c) { if (c) { ok++; Console.WriteLine("PASS " + n); } else { bad++; Console.WriteLine("FAIL " + n); } }
 await T("image-text", ["note.jpg"], r => Is(r.Text.Contains("The delivery arrives on Monday morning at nine.") && r.Text.StartsWith("Meeting Notes") && r.Text.Contains("at nine." + Environment.NewLine + "Please bring") && File.ReadAllText(r.Files[0]) == r.Text, r.Text));
+foreach (var turned in new[] { false, true })   // a chat with a light poster on a dark page, at the size it has on a screen
+    await T("screen", [], r => Is(r.Files.Count == 0 && new[] { "Family meeting", "Saturday 9 January", "1,500 per person", "0712 345 678", "Thank you, I will be there" }.All(r.Text.Contains), r.Text), j => { using var m = new MagickImage(Path.Combine(S, "chat.png")); if (turned) m.Rotate(90); j.Extra = m.ToByteArray(MagickFormat.Png); }, "Copy Screen Text" + (turned ? " (sideways picture)" : ""));
+await T("screen", [], r => Is(r.Text.Trim() == "Contribution: Ksh 1,500 per person", r.Text), j => { using var m = new MagickImage(Path.Combine(S, "chat.png")); m.Crop(new MagickGeometry(28, 127, 290, 15)); m.ResetPage(); j.Extra = m.ToByteArray(MagickFormat.Png); }, "Copy Screen Text (one short line)");
 await T("jpg-word", ["note.jpg"], r => { var t = Docx(r.Files[0]); Is(t.Contains("signed contract"), t); });
 await T("pdf-text", ["report.pdf"], r => Is(r.Text.Contains("Annual Report") && r.Text.Contains("Drill bits\t12\t85.50\t1,026.00") && r.Text.Contains("Second page"), r.Text));
 await T("pdf-text", ["scan.pdf"], r => Is(r.Text.Contains("signed contract") && r.Notes.Count > 0, r.Text), label: "PDF to Text (scanned)");
@@ -93,7 +96,7 @@ await Fails<FriendlyException>("Explains a wrong file type", () => Run("pdf-text
 await Fails<OperationCanceledException>("Cancel stops the work", () => Run("batch-text", ["note.jpg", "note2.png"], j => { var c = new CancellationTokenSource(); j.Cancel = c.Token; j.Progress = new P(() => c.Cancel()); }));
 
 string[] N(string q) => Tools.Search(q).Select(t => t.Name).ToArray();
-Check("33 tools, all connected", Tools.All.Count == 33 && Tools.All.All(t => t.PerFile != null || t.All != null) && Tools.All.Select(t => t.Id).Distinct().Count() == 33);
+Check("34 tools, all connected", Tools.All.Count == 34 && Tools.All.All(t => t.PerFile != null || t.All != null) && Tools.All.Select(t => t.Id).Distinct().Count() == 34);
 Check("Search: OCR", new[] { "Image to Text", "Batch Image to Text", "PDF to Text" }.All(N("OCR").Contains)); Check("Search: translate", N("translate")[0] == "Image Translator"); Check("Search: statement", N("statement")[0] == "Bank Statement Converter"); Check("Search: spreadsheet", N("spreadsheet").Contains("CSV to Excel"));
 Check("Suggestions fit the file", new[] { "a.jpg", "a.pdf", "a.docx", "a.xlsx", "a.heic", "a.csv", "a.pptx", "a.txt", "a.html" }.All(f => { var s = Tools.Suggest([f], []).Tools; return s.Count > 0 && s.All(t => t.Accepts(f)); }) && Tools.Suggest(["a.pdf", "b.pdf"], []).Tools[0].Id == "merge");
 Check("Panel stays on screen at every edge and corner", new[] { (0, 0), (1920, 0), (0, 1040), (1920, 1040), (960, 0), (960, 1040), (0, 500), (1920, 500), (960, 520) }.All(c => new[] { 1.0, 1.5, 2.0 }.All(k => { var (x, y) = Place.Beside(0, 0, 1920, 1040, c.Item1, c.Item2, 150 * k, 480 * k, Math.Min(560 * k, 1040)); return x >= 0 && y >= 0 && x + 480 * k <= 1920.5 && y + Math.Min(560 * k, 1040) <= 1040.5; })));

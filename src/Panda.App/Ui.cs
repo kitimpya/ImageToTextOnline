@@ -149,6 +149,7 @@ public class Floating : Window
 public static class Toast
 {
     static Window last;
+    public static void Hide() => last?.Close();
     public static void Show(string text)
     {
         last?.Close(); var b = new Border { CornerRadius = new(18), Background = Theme.B("#F01F2937"), Padding = new(16, 8, 16, 9), Margin = new(12), Opacity = 0, Child = Ui.Text(text, 13, "#FFFFFF", false, true) }; var w = new Window { WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, Topmost = true, ShowActivated = false, SizeToContent = SizeToContent.WidthAndHeight, MaxWidth = 380, FontFamily = Ui.Font, Content = b, IsHitTestVisible = false }; last = w; w.Closed += (_, _) => { if (last == w) last = null; };

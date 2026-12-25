@@ -32,7 +32,7 @@ public class PandaWindow : Window
         AllowDrop = true; DragEnter += (_, e) => { if (e.Data.GetDataPresent(DataFormats.FileDrop) && !Online(e.Data)) _ = Open(false); }; DragOver += (_, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) || Online(e.Data) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
         Drop += (_, e) => { if (Online(e.Data) && Clicked.From(e.Data) is { } web) { Close_(); ImageSearchWindow.Open(null, web); return; } if (!e.Data.GetDataPresent(DataFormats.FileDrop) && Highlight.From(e.Data) is { } words) { _ = Open(false); Controller.SetText(words); return; } if (Controller.Dropped(e.Data) is { Count: > 0 } f) { Controller.SetFiles(f); var hit = (e.OriginalSource as FrameworkElement)?.Tag as string; if (hit is not null and not "more") { Close_(); Controller.Launch(Tools.Get(hit)); } else { _ = Open(false); ShowMore(); } } };
         SourceInitialized += (_, _) => { Native.ToolWindow(this, true); HotKeys.Init(this); }; Loaded += (_, _) => Restore(); DpiChanged += (_, _) => Dispatcher.BeginInvoke(Reposition, DispatcherPriority.Loaded);
-        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) }; t.Tick += (_, _) => { bool hide = hiddenByUser || Native.FullScreenApp(); if (hide == IsVisible) { if (hide) Hide(); else { Show(); Reposition(); } } else if (IsVisible) Native.Raise(this); }; t.Start();
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) }; t.Tick += (_, _) => { bool hide = away || hiddenByUser || Native.FullScreenApp(); if (hide == IsVisible) { if (hide) Hide(); else { Show(); Reposition(); } } else if (IsVisible) Native.Raise(this); }; t.Start();
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(() => Snap(false));
     }
 
@@ -86,6 +86,8 @@ public class PandaWindow : Window
     public void ShowMore() { if (Controller.More != null) { Controller.CloseMore(); return; } Glow(true); Controller.OpenMore(); }
     public void Glow(bool on) { if (moreGlow != null) Ui.Anim(moreGlow, OpacityProperty, on ? 1 : 0, 160); }
     public void Resize() => Ui.Scale(hub, IsOpen ? 1 : Idle, 160);
+    bool away; /// <summary>Steps aside for a moment while a part of the screen is chosen.</summary>
+    public bool Away { set { away = value; if (value) Hide(); else if (!hiddenByUser) { Show(); Reposition(); } } }
     public void SetHidden(bool h) { hiddenByUser = h; if (h) { Close_(); Hide(); } else { TaskbarHome.Leave(); Show(); Reposition(); } }
     /// <summary>The X sends the panda to the taskbar. Closing him there ends the app.</summary>
     public void Park() { SetHidden(true); TaskbarHome.Go(); if (Settings.Now.Parked) return; Settings.Now.Parked = true; Settings.Now.Save(); Toast.Show("I am on your taskbar. Click me there to come back, or right-click and choose Close window to close me completely."); }

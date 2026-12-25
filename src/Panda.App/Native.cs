@@ -38,6 +38,7 @@ public static class Native
 
     public static IntPtr Handle(Window w) => new WindowInteropHelper(w).EnsureHandle();
     public static void MoveTo(Window w, double x, double y) => SetWindowPos(Handle(w), new IntPtr(-1), (int)Math.Round(x), (int)Math.Round(y), 0, 0, 0x0001 | 0x0010);  // topmost, no resize, no activate
+    public static void Cover(Window w, RECT r) => SetWindowPos(Handle(w), new IntPtr(-1), r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, 0x0010);
     public static void Raise(Window w) => SetWindowPos(Handle(w), new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
 
     /// <summary>Keeps the window out of Alt+Tab and, when asked, stops it taking focus from File Explorer.</summary>

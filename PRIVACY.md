@@ -1,6 +1,6 @@
 # ImageToText Panda privacy policy
 
-Last updated: 25 December 2026
+Last updated: 26 December 2026
 
 ImageToText Panda converts, signs and translates files on your own computer. It has no accounts, no advertising and no tracking. The developer does not receive your files, your signatures or any information about how you use the app.
 
@@ -11,7 +11,9 @@ ImageToText Panda converts, signs and translates files on your own computer. It 
 - **Error log.** A small log helps with fixing problems. It can contain error messages and file locations. It is never sent anywhere.
 
 ## What the app reads
-When you click the panda, the app reads which files are selected in File Explorer or on the desktop, so it can convert them. If a web browser is in front, it also reads the text you have highlighted on the page, so it can turn it into a file. On some pages it does this by copying the text for a moment, and then puts back what was on your clipboard. The text stays on your computer. It reads the clipboard only when you paste, use Capture Screen, drag a picture onto the panda or open Download Image.
+When you click the panda, the app reads which files are selected in File Explorer or on the desktop, so it can convert them. If a web browser is in front, it also reads the text you have highlighted on the page, so it can turn it into a file. On some pages it does this by copying the text for a moment, and then puts back what was on your clipboard. The text stays on your computer. It reads the clipboard only when you paste, use Capture Screen or Copy Screen Text, drag a picture onto the panda or open Download Image.
+
+When you start Copy Screen Text, the app takes one picture of your screen, so you can choose the part to read. It reads that part on your computer and puts the words on your clipboard. The picture is never saved or sent, and the text is not added to the history. The app does not look at your screen at any other time, except when you use Capture Screen.
 
 When you click a picture in your web browser, the app notes the address of that picture and its page, so Download Image can offer it. It keeps only the last one, in memory, until you close the app, and never sends it to us. It does not look at clicks in other programs. You can turn this off in Settings, under Privacy.
 

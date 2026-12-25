@@ -38,10 +38,11 @@ public static class Controller
         if (Picker.Busy) return; if (busy) { Toast.Show("Please wait for the current conversion to finish."); return; } Speed.Click(t.Name);
         try
         {
-            if (files == null && Pending is { } wait && t.Input is not (InputKind.QrForm or InputKind.OnlineSearch)) { Pending = null; SetFiles(await wait); } if (files == null && PendingText is { } soon && t.Input is InputKind.FilesOrText or InputKind.QrForm) { PendingText = null; if (await soon is { } words) SetText(words); }
+            if (files == null && Pending is { } wait && !t.NoFiles) { Pending = null; SetFiles(await wait); } if (files == null && PendingText is { } soon && t.Input is InputKind.FilesOrText or InputKind.QrForm) { PendingText = null; if (await soon is { } words) SetText(words); }
             var use = files ?? Files; var job = new ConvertJob { Tool = t };
             if (files == null && Text is { } text && (t.Input == InputKind.FilesOrText || t.Input == InputKind.QrForm && text.Length <= 1200)) { SetText(null); CloseMoreUnlessPinned(); job.Text = text; job.Options["name"] = NameOf(text); if (t.Input == InputKind.QrForm) job.Options["type"] = "text"; await Run(job); return; }
             if (t.Input == InputKind.OnlineSearch) { PandaWindow.Me.Close_(); ImageSearchWindow.Open(); return; }
+            if (t.Input == InputKind.Screen) { ScreenText.Start(); return; }
             if (t.Input == InputKind.QrForm) use = [];
             else if (use.Count > 0 && !use.All(t.Accepts)) { CloseMoreUnlessPinned(); Show().Message(t, "This tool needs a different file", $"{t.Name} works with {t.FormatsText} files.", () => Pick(t)); return; }
             else if (use.Count > 0 && use.Count < t.MinFiles) { CloseMoreUnlessPinned(); Show().Message(t, "Choose at least two files", $"{t.Name} joins several files. Choose them all together, or select them in the folder first.", () => Pick(t)); return; }
@@ -58,6 +59,7 @@ public static class Controller
     }
     static async void Pick(ToolDef t) { var f = await Browse(t); if (f.Count == 0) return; SetFiles(f); Launch(t, f); }
     static void CloseMoreUnlessPinned() { if (More is { Pinned: true }) return; PandaWindow.Me.Close_(); }
+    public static void ClearResult() { result?.Close(); result = null; }
     static ResultWindow Show() { if (result is not { IsVisible: true }) { result = new ResultWindow(); var r = result; r.Closed += (_, _) => { if (result == r) result = null; }; } return result; }
 
     public static async Task Run(ConvertJob job)
@@ -67,8 +69,8 @@ public static class Controller
         try
         {
             ConvertResult r; while (true) try { r = await Runner.RunAsync(job); break; } catch (PasswordNeededException e) { job.Password = Dialogs.Password(Path.GetFileName(e.File), job.Password != null); if (job.Password == null) throw new OperationCanceledException(); }
-            busy = false; s.MarkUsed(job.Tool.Id); if (s.HistoryOn) { s.History.Insert(0, new() { When = DateTime.Now, ToolId = job.Tool.Id, Sources = [.. job.Files], Outputs = [.. r.Files] }); if (s.History.Count > 100) s.History.RemoveRange(100, s.History.Count - 100); s.Save(); }
-            PandaWindow.Me.Working(false); PandaWindow.Me.Happy(); w = Show(); w.Done(job, r);
+            busy = false; s.MarkUsed(job.Tool.Id); if (s.HistoryOn && job.Tool.Id != "screen") { s.History.Insert(0, new() { When = DateTime.Now, ToolId = job.Tool.Id, Sources = [.. job.Files], Outputs = [.. r.Files] }); if (s.History.Count > 100) s.History.RemoveRange(100, s.History.Count - 100); s.Save(); }
+            PandaWindow.Me.Working(false); PandaWindow.Me.Happy(); w = Show(); w.Done(job, r); if (job.Tool.Id == "screen") Toast.Show(await ScreenText.Copy(r.Text) ? "Text copied. Press Ctrl+V to paste it." : "The clipboard is busy. Click Copy Text to try again.");
         }
         catch (OperationCanceledException) { busy = false; result?.Dismiss(); result = null; Toast.Show("Conversion cancelled"); }
         catch (Exception e) { busy = false; Log.Write(e); Show().Failed(job.Tool, Runner.Explain(e), () => _ = Run(Again(job))); }
@@ -76,6 +78,9 @@ public static class Controller
     }
     public static ConvertJob Again(ConvertJob j) => new() { Tool = j.Tool, Files = [.. j.Files], Text = j.Text, Options = new(j.Options), Extra = j.Extra, Password = j.Password, OcrLanguages = j.OcrLanguages, OutputFolder = j.Tool.Id == "download" ? j.OutputFolder : null };
     public static async void TryAnother(List<string> files) { result?.Dismiss(); await PandaWindow.Me.Open(false); SetFiles(files); if (More == null) PandaWindow.Me.ShowMore(); }
+
+    /// <summary>Offers the PDF, Word and picture tools for text that was copied from the screen.</summary>
+    public static async void UseText(string s) { result?.Dismiss(); await PandaWindow.Me.Open(false); SetText(s); if (More == null) PandaWindow.Me.ShowMore(); }
 
     public static void Paste()
     {

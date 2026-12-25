@@ -64,6 +64,7 @@ public static class Tools
         };
         l.Add(T("sign", "Sign PDF", "sign", Purple, "Add your signature, name or date to a PDF. Draw it, type it or use a photo.", ["PDF", "Office"], ["signature", "esign", "e-sign", "sign", "write", "initials", "contract", "form", "date"], Pdf, SignPdf.Run));
         l.Add(new() { Id = "download", Name = "Download Image", Icon = "download", Color = Sky, Description = "Find a large, good quality picture online and save it.", Categories = ["Image"], Keywords = ["photo", "picture", "search", "online", "internet", "find", "wallpaper", "web"], Input = InputKind.OnlineSearch, All = ImageSearch.Run });
+        l.Add(new() { Id = "screen", Name = "Copy Screen Text", Icon = "screen", Color = Green, Description = "Copy the words from a picture in your browser, WhatsApp or any other app on your screen.", Categories = ["Image", "OCR and Text"], Keywords = ["ocr", "browser", "whatsapp", "app", "photo", "picture", "image", "capture", "screenshot", "snip", "read", "video", "chrome"], Input = InputKind.Screen, All = Screen });
         void Txts(string id, Action<ConvertJob, string, string, ConvertResult> run) { var t = l.First(x => x.Id == id); t.Input = InputKind.FilesOrText; t.All = (j, r) => { if (!string.IsNullOrWhiteSpace(j.Text)) run(j, null, j.Text, r); else if (j.Files.Count == 0) throw new FriendlyException("Please type some text first."); else foreach (var f in j.Files) run(j, f, ReadText(f), r); }; }
         Txts("text-pdf", TextPdf); Txts("text-image", TextImage);
         Txts("text-word", (j, f, t, r) => { var o = Paths.Output(j, f, ".docx"); DocxWriter.Write(o, t.Replace("\r", "").Split("\n\n").Select(p => (Block)new Para { Text = p.Trim('\n') })); r.Files.Add(o); });
@@ -91,6 +92,12 @@ public static class Tools
         var o = Paths.Output(j, f, ".txt"); File.WriteAllText(o, t, new UTF8Encoding(true)); r.Files.Add(o); r.Text = t;
     }
     static void ImageText(ConvertJob j, string f, ConvertResult r) { var p = Ocr.Read(f, j); Need(p); Text(j, f, r, Layout.PlainText(p)); Note(r, CheckOcr); }
+    /// <summary>Reads a part of the screen. Nothing is saved: the text only goes to the clipboard and the result window.</summary>
+    static void Screen(ConvertJob j, ConvertResult r)
+    {
+        if (j.Extra is not byte[] b) throw new FriendlyException("Choose a part of the screen first."); using var im = new MagickImage(b); var p = Ocr.ReadScreen(im, j);
+        if (p.Words.Count == 0) throw new FriendlyException("No words were found there. Drag a little wider around them, or zoom in first and try again."); r.Text = Layout.PlainText(p); Note(r, "The text was read from a picture, so please check names and numbers.");
+    }
     static void Invert(ConvertJob j, string f, ConvertResult r)
     {
         j.Report(0.3, "Inverting…"); using var im = Img.Load(f); im.Negate(Channels.RGB); var ext = Path.GetExtension(f); if (ext.ToLowerInvariant() is ".heic" or ".heif") ext = ".jpg"; im.Quality = 95; var o = Paths.Output(j, f, ext, " - inverted"); im.Write(o); r.Files.Add(o);
