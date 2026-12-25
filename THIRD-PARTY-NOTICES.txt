@@ -17,3 +17,7 @@ Magick.NET and ImageMagick                          Apache-2.0 / ImageMagick  ht
 ZXing.Net                                           Apache-2.0   https://github.com/micjahn/ZXing.Net
 Urbanist, Great Vibes, Sacramento and Caveat fonts  OFL-1.1      https://github.com/google/fonts
 OPUS-MT translation models (downloaded on request)  CC-BY-4.0 / Apache-2.0  https://github.com/Helsinki-NLP/Opus-MT
+
+Website icons
+Fluent UI System Icons, Copyright (c) Microsoft Corporation, MIT licence: https://github.com/microsoft/fluentui-system-icons
+Phosphor Icons, Copyright (c) Phosphor Icons, MIT licence: https://github.com/phosphor-icons/core

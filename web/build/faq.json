@@ -1,0 +1,38 @@
+[
+[
+"Do I need an account?",
+"No. You only give an email address so we know where to send the download."
+],
+[
+"I am on my phone. Can I still buy it?",
+"Yes. Pay on your phone, then open the email on your Windows computer to install the app."
+],
+[
+"Which computers does it work on?",
+"Windows 10 and Windows 11, 64-bit. It does not run on Mac, phones or tablets, or on Windows in S mode. The download is about 90 MB."
+],
+[
+"Why does Windows show a warning when I install it?",
+"Windows warns about any new app that few people have installed yet. Click <b>More info</b>, then <b>Run anyway</b>. Only do this for the file you downloaded from our email."
+],
+[
+"Do my files go to the internet?",
+"No. Files are converted on your own computer. The app only goes online when you search for a picture, save a web page as a PDF or download an extra language."
+],
+[
+"How accurate is it?",
+"Clear photos and scans come out very well. Handwriting and blurry pictures can contain mistakes, so check anything important. Unclear spreadsheet cells are highlighted for you."
+],
+[
+"Do I need Microsoft Office?",
+"Not for most tools. If you have Office, the app uses it for the best Word, Excel and PowerPoint to PDF results. Older .doc and .ppt files need Office or the free LibreOffice."
+],
+[
+"Is Sign PDF legally valid?",
+"It adds a visible signature, like signing on paper. It is not a certificate-based digital signature, which some banks, courts and government offices ask for. Check with them first."
+],
+[
+"What if I change computers or lose the file?",
+"Use the same link in your email, or <a href=\"/find-my-download\">have it sent again</a>."
+]
+]

@@ -21,3 +21,7 @@ A small website that sells ImageToText Panda: landing page, Paystack checkout, d
 **Paystack webhook** is optional. The shop checks unfinished orders with Paystack every two minutes. If this Paystack account has no other webhook, set it to `SITE_URL/api/paystack/webhook` for faster emails.
 
 **Test:** `npm test` runs a full purchase with pretend services.
+
+## Pages
+
+The pages in `public` are written by `node web/build/build.mjs` from `web/build/*.json` and `home-parts.html`. Edit those files, not the HTML, then run the command again.
