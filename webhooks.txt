@@ -1,0 +1,84 @@
+# Paddle Developer Docs — Webhooks
+
+> Notification setup, delivery guarantees, signature verification, and the full event reference.
+
+> For the complete documentation index, see [llms.txt](https://developer.paddle.com/llms.txt).
+>
+> To search these docs, send a `GET` request to `https://paddle-docs-retrieval.kapa-paddle.workers.dev/?q=<question>` with a URL-encoded question. No authentication needed. It returns a JSON array of `{content, source_url}`, most relevant first.
+
+- [How webhooks work](https://developer.paddle.com/webhooks/about/how-webhooks-work.md): Understand Paddle's event model, webhook payload structure, and delivery guarantees before you build your integration.
+- [Create or update notification destinations](https://developer.paddle.com/webhooks/about/notification-destinations.md): Create webhook destinations to tell Paddle which events you want to receive and where to deliver them to. Once added, you can update, deactivate, and delete destinations.
+- [Handle webhook delivery](https://developer.paddle.com/webhooks/about/respond-to-webhooks.md): Receive notifications by making sure your webhook event server is configured correctly, and responding within five seconds.
+- [Verify webhook signatures](https://developer.paddle.com/webhooks/about/signature-verification.md): Check that received events are genuinely sent from Paddle by verifying webhook signatures. This helps you be sure they haven't been tampered with in-transit.
+- [Simulate webhooks](https://developer.paddle.com/webhooks/simulator/test-webhooks.md): Use webhook simulator to send test webhooks for single events or predefined scenarios as part of testing and integration.
+- [Webhooks](https://developer.paddle.com/webhooks.md): Webhooks let you get notified for when events happen in Paddle. They're also called notifications.
+- [About](https://developer.paddle.com/webhooks/about.md): Everything you need to receive your first webhook from Paddle.
+- [Webhook simulator](https://developer.paddle.com/webhooks/simulator.md): Understand how webhook simulator works and how simulations are created, configured, and run.
+- [address.created](https://developer.paddle.com/webhooks/addresses/address-created.md): Occurs when an address is created.
+- [address.imported](https://developer.paddle.com/webhooks/addresses/address-imported.md): Occurs when an address is imported.
+- [address.updated](https://developer.paddle.com/webhooks/addresses/address-updated.md): Occurs when an address is updated.
+- [adjustment.created](https://developer.paddle.com/webhooks/adjustments/adjustment-created.md): Occurs when an adjustment is created.
+- [adjustment.updated](https://developer.paddle.com/webhooks/adjustments/adjustment-updated.md): Occurs when an adjustment is updated.
+- [api_key_exposure.created](https://developer.paddle.com/webhooks/api-keys/api-key-exposure-created.md): Occurs when an API key has been exposed.
+- [api_key_rotation.created](https://developer.paddle.com/webhooks/api-keys/api-key-rotation-created.md): Occurs when an API key is rotated.
+- [api_key_rotation.updated](https://developer.paddle.com/webhooks/api-keys/api-key-rotation-updated.md): Occurs when an API key rotation's status changes.
+- [api_key.created](https://developer.paddle.com/webhooks/api-keys/api-key-created.md): Occurs when an API key is created.
+- [api_key.expired](https://developer.paddle.com/webhooks/api-keys/api-key-expired.md): Occurs when an API key has expired.
+- [api_key.expiring](https://developer.paddle.com/webhooks/api-keys/api-key-expiring.md): Occurs when an API key expires in 7 days.
+- [api_key.revoked](https://developer.paddle.com/webhooks/api-keys/api-key-revoked.md): Occurs when an API key has been revoked.
+- [api_key.updated](https://developer.paddle.com/webhooks/api-keys/api-key-updated.md): Occurs when an API key is updated.
+- [business.created](https://developer.paddle.com/webhooks/businesses/business-created.md): Occurs when a business is created.
+- [business.imported](https://developer.paddle.com/webhooks/businesses/business-imported.md): Occurs when a business is imported.
+- [business.updated](https://developer.paddle.com/webhooks/businesses/business-updated.md): Occurs when a business is updated.
+- [client_token.created](https://developer.paddle.com/webhooks/client-tokens/client-token-created.md): Occurs when a client-side token is created.
+- [client_token.revoked](https://developer.paddle.com/webhooks/client-tokens/client-token-revoked.md): Occurs when a client-side token is revoked.
+- [client_token.updated](https://developer.paddle.com/webhooks/client-tokens/client-token-updated.md): Occurs when a client-side token is updated.
+- [customer.created](https://developer.paddle.com/webhooks/customers/customer-created.md): Occurs when a customer is created.
+- [customer.imported](https://developer.paddle.com/webhooks/customers/customer-imported.md): Occurs when a customer is imported.
+- [customer.updated](https://developer.paddle.com/webhooks/customers/customer-updated.md): Occurs when a customer is updated.
+- [discount_group.created](https://developer.paddle.com/webhooks/discount-groups/discount-group-created.md): Occurs when a discount group is created.
+- [discount_group.updated](https://developer.paddle.com/webhooks/discount-groups/discount-group-updated.md): Occurs when a discount group is updated.
+- [discount.created](https://developer.paddle.com/webhooks/discounts/discount-created.md): Occurs when a discount is created.
+- [discount.imported](https://developer.paddle.com/webhooks/discounts/discount-imported.md): Occurs when a discount is imported.
+- [discount.updated](https://developer.paddle.com/webhooks/discounts/discount-updated.md): Occurs when a discount is updated.
+
+Payload includes the complete discount entity, except `times_used`. This field changes frequently, so isn't included in payloads. [Get a discount using the API](https://developer.paddle.com/api-reference/discounts/get-discount) to see the latest value.
+- [meter.created](https://developer.paddle.com/webhooks/meters/meter-created.md): Occurs when a meter is created.
+- [meter.updated](https://developer.paddle.com/webhooks/meters/meter-updated.md): Occurs when a meter is updated.
+- [payment_method.deleted](https://developer.paddle.com/webhooks/payment-methods/payment-method-deleted.md): Occurs when a payment method is deleted.
+- [payment_method.saved](https://developer.paddle.com/webhooks/payment-methods/payment-method-saved.md): Occurs when a payment method is saved.
+- [payout.created](https://developer.paddle.com/webhooks/payouts/payout-created.md): Occurs when a payout is initiated by Paddle.
+- [payout.paid](https://developer.paddle.com/webhooks/payouts/payout-paid.md): Occurs when a payout is paid.
+- [price.created](https://developer.paddle.com/webhooks/prices/price-created.md): Occurs when a price is created.
+- [price.imported](https://developer.paddle.com/webhooks/prices/price-imported.md): Occurs when a price is imported.
+- [price.updated](https://developer.paddle.com/webhooks/prices/price-updated.md): Occurs when a price is updated.
+- [product.created](https://developer.paddle.com/webhooks/products/product-created.md): Occurs when a product is created.
+- [product.imported](https://developer.paddle.com/webhooks/products/product-imported.md): Occurs when a product is imported.
+- [product.updated](https://developer.paddle.com/webhooks/products/product-updated.md): Occurs when a product is updated.
+- [report.created](https://developer.paddle.com/webhooks/reports/report-created.md): Occurs when a report is created.
+- [report.updated](https://developer.paddle.com/webhooks/reports/report-updated.md): Occurs when a report is updated.
+- [Subscription canceled scenario](https://developer.paddle.com/webhooks/simulator/subscription-canceled.md): Simulates all events that occur when a subscription is canceled by a customer.
+- [Subscription created scenario](https://developer.paddle.com/webhooks/simulator/subscription-created.md): Simulates all events that occur when a subscription is created via checkout.
+- [Subscription paused scenario](https://developer.paddle.com/webhooks/simulator/subscription-paused.md): Simulates all events that occur when a subscription is paused.
+- [Subscription renewed scenario](https://developer.paddle.com/webhooks/simulator/subscription-renewed.md): Simulates all events that occur when a subscription renews.
+- [Subscription resumed scenario](https://developer.paddle.com/webhooks/simulator/subscription-resumed.md): Simulates all events that occur when a paused subscription is resumed.
+- [subscription.activated](https://developer.paddle.com/webhooks/subscriptions/subscription-activated.md): Occurs when a subscription becomes active.
+- [subscription.canceled](https://developer.paddle.com/webhooks/subscriptions/subscription-canceled.md): Occurs when a subscription is canceled.
+- [subscription.created](https://developer.paddle.com/webhooks/subscriptions/subscription-created.md): Occurs when a subscription is created.
+- [subscription.imported](https://developer.paddle.com/webhooks/subscriptions/subscription-imported.md): Occurs when a subscription is imported.
+- [subscription.past_due](https://developer.paddle.com/webhooks/subscriptions/subscription-past-due.md): Occurs when a subscription has an unpaid transaction. Its `status` changes to `past_due`.
+- [subscription.paused](https://developer.paddle.com/webhooks/subscriptions/subscription-paused.md): Occurs when a subscription is paused.
+- [subscription.resumed](https://developer.paddle.com/webhooks/subscriptions/subscription-resumed.md): Occurs when a subscription is resumed after being paused.
+- [subscription.trialing](https://developer.paddle.com/webhooks/subscriptions/subscription-trialing.md): Occurs when a subscription enters trial period.
+- [subscription.updated](https://developer.paddle.com/webhooks/subscriptions/subscription-updated.md): Occurs when a subscription is updated.
+- [transaction.billed](https://developer.paddle.com/webhooks/transactions/transaction-billed.md): Occurs when a transaction is billed. Its `status` field changes to `billed` and `billed_at` is populated.
+- [transaction.canceled](https://developer.paddle.com/webhooks/transactions/transaction-canceled.md): Occurs when a transaction is canceled. Its `status` field changes to `canceled`.
+- [transaction.completed](https://developer.paddle.com/webhooks/transactions/transaction-completed.md): Occurs when a transaction is completed. Its status field changes to `completed`.
+- [transaction.created](https://developer.paddle.com/webhooks/transactions/transaction-created.md): Occurs when a transaction is created.
+- [transaction.paid](https://developer.paddle.com/webhooks/transactions/transaction-paid.md): Occurs when a transaction is paid. Its status field changes to `paid`.
+- [transaction.past_due](https://developer.paddle.com/webhooks/transactions/transaction-past-due.md): Occurs when a transaction becomes past due. Its `status` field changes to `past_due`.
+- [transaction.payment_failed](https://developer.paddle.com/webhooks/transactions/transaction-payment-failed.md): Occurs when a payment fails for a transaction.
+- [transaction.ready](https://developer.paddle.com/webhooks/transactions/transaction-ready.md): Occurs when a transaction is ready to be billed. Its `status` field changes to `ready`.
+- [transaction.revised](https://developer.paddle.com/webhooks/transactions/transaction-revised.md): Occurs when a transaction is revised.
+- [transaction.updated](https://developer.paddle.com/webhooks/transactions/transaction-updated.md): Occurs when a transaction is updated.
+- [usage_balance.depleted](https://developer.paddle.com/webhooks/usage-balances/usage-balance-depleted.md): Occurs when usage draws a customer's usage balance down to 0.

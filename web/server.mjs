@@ -1,30 +1,42 @@
-// The shop: serves the page, takes payment with Paystack, emails the download link and serves the installer.
+// The shop: serves the page, takes payment with Paystack (Ksh) and Paddle (dollars), emails the download link and serves the installer.
 // No packages to install. Settings come from environment variables (see web/README.md).
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import zlib from 'node:zlib'; import { pipeline } from 'node:stream/promises'; import { Readable } from 'node:stream'; import { fileURLToPath } from 'node:url';
 
 const E = process.env, HERE = path.dirname(fileURLToPath(import.meta.url)), PUB = path.join(HERE, 'public');
 const SITE = (E.SITE_URL || '').replace(/\/+$/, ''), PAYSTACK = E.PAYSTACK_API || 'https://api.paystack.co', RESEND = E.RESEND_API || 'https://api.resend.com';
 const PRICE = { KES: 20000, USD: 200 }, SHOW = { KES: 'Ksh 200', USD: '$2' };
-const need = ['SITE_URL', 'SUPABASE_URL', 'SUPABASE_KEY', 'PANDA_SHOP_KEY', 'PAYSTACK_SECRET_KEY', 'RESEND_API_KEY', 'EMAIL_FROM'].filter(k => !E[k]);
+// Paddle takes dollar payments when its three settings are there. The key says if it is the sandbox. Test cards are free money,
+// so a sandbox checkout opens only for the PADDLE_TESTER email address.
+const PAD = E.PADDLE_API_KEY && E.PADDLE_CLIENT_TOKEN && E.PADDLE_PRICE_ID ? { test: !E.PADDLE_API_KEY.startsWith('pdl_live_') } : null, PADDLE = E.PADDLE_API || (PAD?.test ? 'https://sandbox-api.paddle.com' : 'https://api.paddle.com');
+const padFor = email => !!PAD && (!PAD.test || !!E.PADDLE_TESTER && email.toLowerCase() === E.PADDLE_TESTER.trim().toLowerCase());
+const need = ['SITE_URL', 'SUPABASE_URL', 'SUPABASE_KEY', 'PANDA_SHOP_KEY', ...(PAD && !PAD.test ? [] : ['PAYSTACK_SECRET_KEY']), 'RESEND_API_KEY', 'EMAIL_FROM'].filter(k => !E[k]);
 if (need.length) console.warn('Missing settings: ' + need.join(', ') + '. The page works, but buying stays off until they are set.');
 class Say extends Error { constructor(m, code = 400) { super(m); this.code = code; } }   // a message that is safe to show
 
-const call = async (url, o = {}, ms = 15000) => { const r = await fetch(url, { ...o, signal: AbortSignal.timeout(ms) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { } if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}: ${(j?.message || t).slice(0, 200)}`); return j; };
+const call = async (url, o = {}, ms = 15000) => { const r = await fetch(url, { ...o, signal: AbortSignal.timeout(ms) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { } if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}: ${(j?.message || j?.error?.detail || t).slice(0, 200)}`); return j; };
 const db = (action, p = {}) => call(`${E.SUPABASE_URL}/rest/v1/rpc/panda_shop`, { method: 'POST', headers: { apikey: E.SUPABASE_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ p_key: E.PANDA_SHOP_KEY, p_action: action, p }) });
 const paystack = (p, body) => call(PAYSTACK + p, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + E.PAYSTACK_SECRET_KEY, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+
+const paddle = async (p, body) => (await call(PADDLE + p, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + E.PADDLE_API_KEY, 'content-type': 'application/json', 'paddle-version': '1' }, body: body && JSON.stringify(body) })).data;
 
 // ---------- orders ----------
 const token = ref => crypto.createHmac('sha256', E.PANDA_SHOP_KEY || 'off').update('download:' + ref).digest('base64url').slice(0, 32);
 const link = ref => `${SITE}/launcher?order=${ref}&key=${token(ref)}`, whole = ref => `${SITE}/download?order=${ref}&key=${token(ref)}`, code = ref => `${ref}.${token(ref)}`;   // the small launcher, the full installer, and the code to paste
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const goodEmail = s => typeof s === 'string' && s.length <= 254 && /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/.test(s);
-const REF = /^panda-[a-z0-9]{20}$/;
+const REF = /^panda-[a-z0-9]{20}$/, TXN = /^(txn_[a-z0-9]{26})\|/;
 
 async function checkout(b, req) {
   if (need.length) throw new Say('Buying is not open yet. Please come back soon.', 503);
   const email = String(b.email || '').trim(), currency = b.currency === 'USD' ? 'USD' : 'KES'; if (!goodEmail(email)) throw new Say('Please enter a full email address, such as name@example.com.');
   const reference = 'panda-' + crypto.randomBytes(16).toString('hex').slice(0, 20);
-  await db('create', { reference, email, currency, amount: PRICE[currency], country: req.headers['cf-ipcountry'] || '', source: String(b.source || '').slice(0, 200) });
+  const row = { reference, email, currency, amount: PRICE[currency], country: req.headers['cf-ipcountry'] || '', source: String(b.source || '').replace(/^txn_/, '').slice(0, 160) };
+  if (currency === 'USD' && padFor(email)) try {   // the order remembers its Paddle transaction in front of its source
+    const t = await paddle('/transactions', { items: [{ price_id: E.PADDLE_PRICE_ID, quantity: 1 }], custom_data: { reference } }); if (!TXN.test(t.id + '|')) throw new Error('unexpected transaction id');
+    await db('create', { ...row, source: t.id + '|' + row.source }); return { paddle: { transaction: t.id, token: E.PADDLE_CLIENT_TOKEN, test: PAD.test, email, done: `${SITE}/thank-you?reference=${reference}` } };
+  } catch (e) { console.error('paddle', e.message); if (!E.PAYSTACK_SECRET_KEY) throw new Say('The payment page could not be opened. Please try again in a minute.', 502); }
+  if (!E.PAYSTACK_SECRET_KEY) throw new Say('Payments in Ksh are not open yet. Please choose $2 and pay by card.', 503);
+  await db('create', row);
   try { const r = await paystack('/transaction/initialize', { email, amount: PRICE[currency], currency, reference, callback_url: `${SITE}/thank-you`, metadata: { cancel_action: `${SITE}/checkout`, custom_fields: [{ display_name: 'Product', variable_name: 'product', value: 'ImageToText Panda for Windows' }] } }); return { url: r.data.authorization_url }; }
   catch (e) { console.error('checkout', e.message); throw new Say(currency === 'USD' && /currency/i.test(e.message) ? 'Dollar payments are not available right now. Please choose Ksh and pay by card or M-PESA.' : 'The payment page could not be opened. Please try again in a minute.', 502); }
 }
@@ -33,7 +45,14 @@ const busy = new Map();
 function settle(reference) { if (!busy.has(reference)) busy.set(reference, work(reference).finally(() => busy.delete(reference))); return busy.get(reference); }
 async function work(reference) {
   let o = await db('get', { reference }); if (!o) return null;
-  if (o.status !== 'paid') {
+  const txn = TXN.exec(o.source || '')?.[1];
+  if (o.status !== 'paid' && txn) {
+    if (!PAD) return o; const t = await paddle('/transactions/' + txn);
+    if (!['paid', 'completed'].includes(t.status)) return { ...o, state: t.status === 'canceled' ? 'failed' : 'waiting' };
+    if (t.custom_data?.reference !== reference || !t.items?.some(i => i.price?.id === E.PADDLE_PRICE_ID)) { console.error('Paddle payment does not match order', reference, txn); return o; }
+    o = await db('paid', { reference, channel: 'paddle' + (PAD.test ? ' sandbox' : '') });
+  } else if (o.status !== 'paid') {
+    if (!E.PAYSTACK_SECRET_KEY) return o;
     let d; try { d = (await paystack('/transaction/verify/' + encodeURIComponent(reference))).data; } catch (e) { if (/40[04]/.test(e.message)) return o; throw e; }
     if (d.status !== 'success') return { ...o, state: d.status }; if (d.reference !== reference || d.amount < o.amount || d.currency !== o.currency) { console.error('Payment does not match order', reference, d.amount, d.currency); return o; }
     o = await db('paid', { reference, channel: d.channel });
@@ -102,7 +121,7 @@ function launcher(req, res, q) {
 // ---------- web ----------
 const TYPES = { '.msi': 'application/x-msi', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.webp': 'image/webp', '.mp4': 'video/mp4', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml' };
 const files = new Map(); (function load(d, base) { for (const n of fs.readdirSync(d)) { const p = path.join(d, n); if (fs.statSync(p).isDirectory()) { load(p, base + n + '/'); continue; } let b = fs.readFileSync(p); const x = path.extname(n), t = /^\.(html|css|js|svg|txt|xml)$/.test(x); if (x === '.html' || x === '.txt' || x === '.xml') b = Buffer.from(b.toString().replaceAll('https://www.imagetotextonline.co.ke', SITE || 'https://www.imagetotextonline.co.ke').replaceAll('<!--support-->', E.SUPPORT_EMAIL ? `<p>Need help? Write to <a href="mailto:${E.SUPPORT_EMAIL}">${E.SUPPORT_EMAIL}</a>.</p>` : '')); files.set(base + (x === '.html' ? n.slice(0, -5).replace(/^index$/, '') : n), { b, br: t && zlib.brotliCompressSync(b), gz: t && zlib.gzipSync(b), type: TYPES[x] || 'application/octet-stream', html: x === '.html', tag: '"' + crypto.createHash('sha1').update(b).digest('base64url').slice(0, 16) + '"' }); } })(PUB, '/');
-const SAFE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', 'content-security-policy': "default-src 'self'; img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com; style-src 'self' 'unsafe-inline'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self'", ...(SITE.startsWith('https') ? { 'strict-transport-security': 'max-age=31536000' } : {}) };
+const SAFE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', 'content-security-policy': "default-src 'self'; img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com; style-src 'self' 'unsafe-inline' https://cdn.paddle.com https://sandbox-cdn.paddle.com; script-src 'self' https://www.googletagmanager.com https://cdn.paddle.com; frame-src https://buy.paddle.com https://sandbox-buy.paddle.com; connect-src 'self' https://*.paddle.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self'", ...(SITE.startsWith('https') ? { 'strict-transport-security': 'max-age=31536000' } : {}) };
 function file(req, res, f, code = 200) { const a = req.headers['accept-encoding'] || '', enc = f.br && /\bbr\b/.test(a) ? 'br' : f.gz && /gzip/.test(a) ? 'gzip' : '', b = enc === 'br' ? f.br : enc ? f.gz : f.b; const h = { ...SAFE, 'content-type': f.type, etag: f.tag, vary: 'accept-encoding', 'cache-control': f.html ? 'no-cache' : 'public, max-age=86400' }; if (code === 200 && req.headers['if-none-match'] === f.tag) { res.writeHead(304, h); return res.end(); } if (f.type === 'video/mp4') { h['accept-ranges'] = 'bytes'; const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ''); if (m && (m[1] || m[2])) { const n = b.length, from = m[1] ? +m[1] : Math.max(0, n - +m[2]), to = m[1] && m[2] ? Math.min(n - 1, +m[2]) : n - 1; if (from > to) { res.writeHead(416, { 'content-range': `bytes */${n}` }); return res.end(); } res.writeHead(206, { ...h, 'content-length': to - from + 1, 'content-range': `bytes ${from}-${to}/${n}` }); return res.end(req.method === 'HEAD' ? undefined : b.subarray(from, to + 1)); } } if (enc) h['content-encoding'] = enc; res.writeHead(code, { ...h, 'content-length': b.length }); res.end(req.method === 'HEAD' ? undefined : b); }
 const json = (res, code, b) => { res.writeHead(code, { ...SAFE, 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(b)); };
 const read = req => new Promise((ok, no) => { const c = []; let n = 0; req.on('data', d => { n += d.length; if (n > 100000) { no(new Say('Too large', 413)); req.destroy(); } else c.push(d); }).on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch { no(new Say('Bad request')); } }).on('error', no); });
@@ -111,16 +130,18 @@ const hits = new Map(); const limit = (req, what, max) => { const ip = String(re
 export const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'), p = u.pathname.length > 1 ? u.pathname.replace(/\/+$/, '') : '/';
   try {
-    if (p === '/health') return json(res, 200, { ok: true, ready: need.length === 0 });
+    if (p === '/health') return json(res, 200, { ok: true, ready: need.length === 0, paddle: PAD ? PAD.test ? 'sandbox' : 'live' : 'off' });
     if (req.method === 'POST') {
       if (p === '/api/checkout') { limit(req, 'buy', 12); return json(res, 200, await checkout(await read(req), req)); }
       if (p === '/api/resend') { limit(req, 'again', 4); const b = await read(req), email = String(b.email || '').trim(); if (!goodEmail(email)) throw new Say('Please enter the email address you paid with.'); if (need.length) throw new Say('This is not open yet.', 503); const [o] = await db('by_email', { email }); if (o) await mail(o, true); return json(res, 200, { ok: true }); }
       if (p === '/api/launcher') { limit(req, 'launcher', 60); return json(res, 200, await look(await read(req))); }
       // A webhook is only a nudge: the payment is always confirmed with Paystack before anything is sent.
       if (p === '/api/paystack/webhook') { const b = await read(req), r = b?.data?.reference; if (REF.test(r || '') && !need.length) await settle(r); return json(res, 200, { ok: true }); }
+      if (p === '/api/paddle/webhook') { const b = await read(req), r = b?.data?.custom_data?.reference; if (REF.test(r || '') && !need.length) await settle(r); return json(res, 200, { ok: true }); }
       return json(res, 404, { error: 'Not found' });
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Not allowed' });
+    if (p === '/api/paddle') return json(res, 200, PAD ? { token: E.PADDLE_CLIENT_TOKEN, test: PAD.test } : {});
     if (p === '/api/order') { limit(req, 'order', 200); const r = u.searchParams.get('reference') || ''; if (!REF.test(r) || need.length) throw new Say('This order was not found.', 404); const o = await settle(r); if (!o) throw new Say('This order was not found.', 404); const [a, d] = o.email.split('@'); return json(res, 200, { status: o.status, state: o.state, emailed: !!o.emailed_at, email: a.slice(0, 2) + '•••@' + d, download: o.status === 'paid' ? link(r) : undefined }); }
     if (p === '/launcher') return launcher(req, res, u.searchParams);
     if (p === '/download') return await download(req, res, u.searchParams);

@@ -1,0 +1,44 @@
+# Paddle Developer Docs — Concepts
+
+> Core entities and mental models: customers, transactions, prices, taxes, and billing cycles.
+
+> For the complete documentation index, see [llms.txt](https://developer.paddle.com/llms.txt).
+>
+> To search these docs, send a `GET` request to `https://paddle-docs-retrieval.kapa-paddle.workers.dev/?q=<question>` with a URL-encoded question. No authentication needed. It returns a JSON array of `{content, source_url}`, most relevant first.
+
+- [Credit or debit cards](https://developer.paddle.com/concepts/payment-methods/card.md): Let customers pay with credit or debit cards. No configuration required.
+- [Concepts](https://developer.paddle.com/concepts.md): Understand how Paddle works and learn about the key parts of the Paddle platform.
+- [Paddle Checkout](https://developer.paddle.com/concepts/sell/self-serve-checkout.md): Put the power of Paddle in your app with Paddle Checkout. Drop an overlay checkout into your app with a few lines of code, or fully integrate Paddle with your subscription management workflow using inline checkout.
+- [Payment Recovery](https://developer.paddle.com/concepts/retain/payment-recovery-dunning.md): Send optimized payment failure notifications, automatically retry payment methods, and show no-login payment recovery forms in your app or website.
+- [Trials](https://developer.paddle.com/concepts/subscriptions/trials.md): Offer trials for subscriptions to lower barriers to entry and increase conversion. Choose whether to require payment details at sign up or not, depending on your business strategy.
+- [Cancellation Flows](https://developer.paddle.com/concepts/retain/cancellation-flows-surveys.md): Reduce churn through customer cancellations by integrating an offboarding journey that presents customers with dynamic salvage attempts, as well as capturing cancellation insights for your team.
+- [Overlay checkout](https://developer.paddle.com/concepts/sell/overlay-checkout.md): Overlay checkout is the quickest way to integrate Paddle with your website or app. Turn any element into a checkout link, letting Paddle handle the entire checkout process.
+- [Proration](https://developer.paddle.com/concepts/subscriptions/proration.md): Choose how and when customers are charged when they upgrade or downgrade their subscription, or make other changes to items on it.
+- [Inline checkout](https://developer.paddle.com/concepts/sell/branded-integrated-inline-checkout.md): Inline checkout lets you create integrated checkout experiences. You display information about items and totals, letting Paddle take care of capturing customer and payment details.
+- [Payment methods](https://developer.paddle.com/concepts/payment-methods.md): Turn on new payment methods in a couple of clicks. No need to sign up for multiple merchant accounts, partner with different platforms, or write custom code.
+- [Term Optimization](https://developer.paddle.com/concepts/retain/term-optimization.md): Increase lifetime value and reduce churn by intelligently identifying customers on a monthly plan who are likely to upgrade to longer term. Retain automatically reaches out by email, in-app, and during payment recovery.
+- [Paddle Retain](https://developer.paddle.com/concepts/retain.md): Integrate Paddle Retain in a couple of clicks to reduce churn automatically with interventions that use billions of datapoints to win back customers before they're gone for good.
+- [ProfitWell Metrics](https://developer.paddle.com/concepts/retain/metrics.md): Access comprehensive subscription analytics to track growth metrics, identify revenue opportunities, and benchmark against 30,000+ companies, with no setup required.
+- [Express checkout](https://developer.paddle.com/concepts/sell/express-checkout.md): Express checkout is optimized for mobile purchases, leading with one-click payment methods so customers can pay faster.
+- [Invoices](https://developer.paddle.com/concepts/sell/sales-assisted-invoice.md): Create and send invoices for subscriptions for payment by bank transfer or using Paddle Checkout. No need to duplicate data.
+- [Customer portal](https://developer.paddle.com/concepts/sell/customer-portal.md): Let customers manage their own subscriptions, payments, and account information using the customer portal. No engineering effort required.
+- [Checkout recovery](https://developer.paddle.com/concepts/sell/checkout-recovery.md): Increase your conversions and recapture lost revenue with automated follow-up emails to customers who abandon their checkouts.
+- [Supported currencies](https://developer.paddle.com/concepts/sell/supported-currencies.md): Sell products in a range of currencies — ready-to-use, with no extra engineering effort required.
+- [Supported countries](https://developer.paddle.com/concepts/sell/supported-countries-locales.md): Go global and sell in over 200 countries and territories, fully tax compliant, with no extra engineering effort.
+- [Alipay](https://developer.paddle.com/concepts/payment-methods/alipay.md): Let customers pay with Alipay. No configuration required.
+- [Apple Pay](https://developer.paddle.com/concepts/payment-methods/apple-pay.md): Let customers pay with Apple Pay. No configuration required.
+- [Bancontact](https://developer.paddle.com/concepts/payment-methods/bancontact.md): Let customers pay with Bancontact. No configuration required.
+- [Bank transfer](https://developer.paddle.com/concepts/payment-methods/wire-transfer.md): Let customers pay by bank transfer. No configuration required.
+- [BLIK](https://developer.paddle.com/concepts/payment-methods/blik.md): Let customers pay with BLIK. No configuration required.
+- [Google Pay](https://developer.paddle.com/concepts/payment-methods/google-pay.md): Let customers pay with Google Pay. No configuration required.
+- [iDEAL | Wero](https://developer.paddle.com/concepts/payment-methods/ideal.md): Let customers pay with iDEAL | Wero. No configuration required.
+- [KakaoPay](https://developer.paddle.com/concepts/payment-methods/kakaopay.md): Let customers pay with KakaoPay. No configuration required.
+- [Korean local cards](https://developer.paddle.com/concepts/payment-methods/korean-cards.md): Let customers pay with Korean local cards. No configuration required.
+- [MB WAY](https://developer.paddle.com/concepts/payment-methods/mb-way.md): Let customers pay with MB WAY. No configuration required.
+- [Naver Pay](https://developer.paddle.com/concepts/payment-methods/naver-pay.md): Let customers pay with Naver Pay. No configuration required.
+- [Payco](https://developer.paddle.com/concepts/payment-methods/payco.md): Let customers pay with Payco. No configuration required.
+- [PayPal](https://developer.paddle.com/concepts/payment-methods/paypal.md): Let customers pay with PayPal. No configuration required.
+- [Pix](https://developer.paddle.com/concepts/payment-methods/pix.md): Let customers pay with Pix. No configuration required.
+- [Samsung Pay](https://developer.paddle.com/concepts/payment-methods/samsung-pay.md): Let customers pay with Samsung Pay. No configuration required.
+- [UPI](https://developer.paddle.com/concepts/payment-methods/upi.md): Let customers pay with UPI. No configuration required.
+- [WeChat Pay](https://developer.paddle.com/concepts/payment-methods/wechat.md): Let customers pay with WeChat Pay. No configuration required.

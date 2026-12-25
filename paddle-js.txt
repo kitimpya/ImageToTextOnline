@@ -1,0 +1,47 @@
+# Paddle Developer Docs — Paddle.js
+
+> Client-side checkout, pricing previews, retain workflows, and events for the Paddle.js library.
+
+> For the complete documentation index, see [llms.txt](https://developer.paddle.com/llms.txt).
+>
+> To search these docs, send a `GET` request to `https://paddle-docs-retrieval.kapa-paddle.workers.dev/?q=<question>` with a URL-encoded question. No authentication needed. It returns a JSON array of `{content, source_url}`, most relevant first.
+
+- [Manage client-side tokens](https://developer.paddle.com/paddle-js/about/client-side-tokens.md): Create and revoke client-side tokens used to initialize Paddle.js in your frontend.
+- [Paddle.Initialize()](https://developer.paddle.com/paddle-js/methods/paddle-initialize.md): Use to initialize Paddle.js and Retain. This is required.
+- [About](https://developer.paddle.com/paddle-js/about.md): Open your first Paddle Checkout in five minutes.
+- [Include and initialize Paddle.js](https://developer.paddle.com/paddle-js/about/include-paddlejs.md): Include Paddle.js on your website to start building checkout experiences with Paddle. Initialize and authenticate by passing a client-side token.
+- [Paddle.Update()](https://developer.paddle.com/paddle-js/methods/paddle-update.md): Use to update values passed to Paddle.js during initialization.
+- [Paddle.Environment.set()](https://developer.paddle.com/paddle-js/methods/paddle-environment-set.md): Use to set your checkout environment to sandbox.
+- [Simulate Paddle Retain interventions](https://developer.paddle.com/paddle-js/about/test-retain.md): Check that you've installed Paddle.js with Retain or the ProfitWell.js snippets correctly, and see for yourself what Retain looks like.
+- [Paddle.Checkout.open()](https://developer.paddle.com/paddle-js/methods/paddle-checkout-open.md): Use to open a checkout with settings, items, and customer information.
+- [Paddle.Checkout.updateCheckout()](https://developer.paddle.com/paddle-js/methods/paddle-checkout-updatecheckout.md): Use to update an open checkout.
+- [HTML data attributes](https://developer.paddle.com/paddle-js/about/html-data-attributes.md): Use HTML data attributes to pass parameters to a checkout, rather than using JavaScript properties.
+- [Paddle.Checkout.updateItems()](https://developer.paddle.com/paddle-js/methods/paddle-checkout-updateitems.md): Use to dynamically update the items list of an open checkout.
+- [Paddle.Checkout.close()](https://developer.paddle.com/paddle-js/methods/paddle-checkout-close.md): Use to close an opened checkout.
+- [Paddle.js](https://developer.paddle.com/paddle-js.md): Integrate Paddle and Retain in your app or website frontend with Paddle.js.
+- [Paddle.PricePreview()](https://developer.paddle.com/paddle-js/methods/paddle-pricepreview.md): Use to preview localized prices given location information supplied.
+- [Paddle.TransactionPreview()](https://developer.paddle.com/paddle-js/methods/paddle-transactionpreview.md): Use to generate a transaction preview for prices and location information supplied.
+- [Methods](https://developer.paddle.com/paddle-js/methods.md): Explore the methods available in Paddle.js to interact with checkouts and pricing pages.
+- [Paddle.Retain.demo()](https://developer.paddle.com/paddle-js/methods/paddle-retain-demo.md): Use to demo Retain functionality.
+- [Paddle.Retain.initCancellationFlow()](https://developer.paddle.com/paddle-js/methods/paddle-retain-initcancellationflow.md): Use to start a Paddle Retain cancellation flow for a subscription.
+- [Paddle.Status.libraryVersion](https://developer.paddle.com/paddle-js/methods/paddle-status-libraryversion.md): Returns the Paddle.js version. Useful for troubleshooting.
+- [Events](https://developer.paddle.com/paddle-js/events.md): Paddle.js emits events as the customer moves through the checkout. Use an event callback to show and update on-page information.
+- [checkout.closed](https://developer.paddle.com/paddle-js/events/checkout-closed.md): Emitted when a checkout is closed.
+- [checkout.completed](https://developer.paddle.com/paddle-js/events/checkout-completed.md): Emitted when a checkout is completed successfully.
+- [checkout.customer.created](https://developer.paddle.com/paddle-js/events/checkout-customer-created.md): Emitted when a customer is created as part of checkout.
+- [checkout.customer.removed](https://developer.paddle.com/paddle-js/events/checkout-customer-removed.md): Emitted when a customer is removed from a checkout.
+- [checkout.customer.updated](https://developer.paddle.com/paddle-js/events/checkout-customer-updated.md): Emitted when customer information is updated.
+- [checkout.discount.applied](https://developer.paddle.com/paddle-js/events/checkout-discount-applied.md): Emitted when a discount is applied to a checkout.
+- [checkout.discount.removed](https://developer.paddle.com/paddle-js/events/checkout-discount-removed.md): Emitted when a discount is removed from a checkout.
+- [checkout.error](https://developer.paddle.com/paddle-js/events/checkout-error.md): Emitted when an error occurs on a checkout.
+- [checkout.items.removed](https://developer.paddle.com/paddle-js/events/checkout-items-removed.md): Emitted when an item is removed from a checkout.
+- [checkout.items.updated](https://developer.paddle.com/paddle-js/events/checkout-items-updated.md): Emitted when an item is updated on a checkout.
+- [checkout.loaded](https://developer.paddle.com/paddle-js/events/checkout-loaded.md): Emitted when a checkout is created and loaded on the page.
+- [checkout.payment.dismissed](https://developer.paddle.com/paddle-js/events/checkout-payment-dismissed.md): Emitted when a customer closes the Apple Pay modal without paying.
+- [checkout.payment.error](https://developer.paddle.com/paddle-js/events/checkout-payment-error.md): Emitted when a payment errors for a checkout.
+- [checkout.payment.failed](https://developer.paddle.com/paddle-js/events/checkout-payment-failed.md): Emitted when a payment fails for a checkout.
+- [checkout.payment.initiated](https://developer.paddle.com/paddle-js/events/checkout-payment-initiated.md): Emitted when a payment attempt is initiated.
+- [checkout.payment.selected](https://developer.paddle.com/paddle-js/events/checkout-payment-selected.md): Emitted when a payment method is selected.
+- [checkout.updated](https://developer.paddle.com/paddle-js/events/checkout-updated.md): Emitted when a checkout is updated using one of the checkout update methods.
+- [checkout.upsell.canceled](https://developer.paddle.com/paddle-js/events/checkout-upsell-canceled.md): Emitted when a checkout for an upsell is canceled.
+- [checkout.warning](https://developer.paddle.com/paddle-js/events/checkout-warning.md): Emitted when a warning occurs on a checkout.

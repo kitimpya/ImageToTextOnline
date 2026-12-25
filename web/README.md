@@ -10,6 +10,10 @@ A small website that sells ImageToText Panda: landing page, Paystack checkout, d
 | `SUPABASE_URL`, `SUPABASE_KEY` | Database address and publishable key |
 | `PANDA_SHOP_KEY` | The shop's own key. It opens only the panda orders. Keep it secret |
 | `PAYSTACK_SECRET_KEY` | From Paystack, Settings, API Keys. Use `sk_test_` first, then `sk_live_` |
+| `PADDLE_API_KEY` | Optional. From Paddle, Developer tools, Authentication. Permission to read and write transactions |
+| `PADDLE_CLIENT_TOKEN` | Client-side token from the same page |
+| `PADDLE_PRICE_ID` | The $2 price, starts with `pri_` |
+| `PADDLE_TESTER` | Only for the sandbox: the one email address that may pay with test cards |
 | `RESEND_API_KEY` | From Resend, API Keys, with sending access |
 | `EMAIL_FROM` | Such as `ImageToText Panda <panda@example.com>`, on a domain verified in Resend |
 | `SUPPORT_EMAIL` | Optional. Shown on the site and in emails |
@@ -19,6 +23,8 @@ A small website that sells ImageToText Panda: landing page, Paystack checkout, d
 **Orders** are in Supabase, table `panda.orders`. **The installer** is in the private storage bucket `panda-files`. **Prices** are at the top of `server.mjs`, and also in `public/site.js` and `public/index.html`.
 
 **Paystack webhook** is optional. The shop checks unfinished orders with Paystack every two minutes. If this Paystack account has no other webhook, set it to `SITE_URL/api/paystack/webhook` for faster emails.
+
+**Paddle** takes the dollar payments when its settings are there; otherwise Paystack does. Set the default payment link in Paddle to `SITE_URL/checkout`. The webhook `SITE_URL/api/paddle/webhook` (event `transaction.completed`) is optional, because every payment is checked with Paddle itself.
 
 **Test:** `npm test` runs a full purchase with pretend services.
 

@@ -7,7 +7,7 @@ Important facts:
 - It is a paid Windows app, not a free online converter. It does not run on Mac, phones or tablets.
 - It reads printed text in 50 languages. Handwriting and blurry photos can contain mistakes.
 - Sign PDF adds a visible signature. It is not a certificate-based digital signature.
-- Payment is by M-PESA or card through Paystack. The download link arrives by email.
+- Payment is by M-PESA or card, through Paystack or Paddle. The download link arrives by email.
 
 ## Pictures
 

@@ -1,0 +1,35 @@
+# Paddle Developer Docs — Get started
+
+> Onboarding, signup, sandbox setup, and a guided tour of the Paddle dashboard and API.
+
+> For the complete documentation index, see [llms.txt](https://developer.paddle.com/llms.txt).
+>
+> To search these docs, send a `GET` request to `https://paddle-docs-retrieval.kapa-paddle.workers.dev/?q=<question>` with a URL-encoded question. No authentication needed. It returns a JSON array of `{content, source_url}`, most relevant first.
+
+- [Better Auth](https://developer.paddle.com/get-started/frameworks/better-auth.md): Add Paddle Billing to a Next.js app that uses Better Auth. Install the Paddle Better Auth plugin, open a checkout for a subscription, keep subscriptions in your database using webhooks, and gate features by subscription.
+- [Zapier](https://developer.paddle.com/get-started/automation/zapier.md): Build a Zap with the Paddle Billing app for Zapier that adds a row to Google Sheets each time a transaction completes, then explore other triggers, actions, and searches.
+- [Next.js SaaS starter kit](https://developer.paddle.com/get-started/starter-kits/nextjs-saas.md): Get a step-by-step overview of how to build a Next.js app with Paddle Billing, including a localized pricing page, integrated inline checkout, and screens for customers to manage their payments.
+- [Lovable](https://developer.paddle.com/get-started/ai/lovable.md): Use Lovable Payments to add payments to your app, powered by Paddle. Lovable handles the entire process from prompts in chat.
+- [Get started](https://developer.paddle.com/get-started.md): Understand Paddle, find your use case, build a quickstart, and use AI tools to integrate faster.
+- [SaaS businesses](https://developer.paddle.com/get-started/how-paddle-works/saas.md): How Paddle handles billing, subscriptions, customer self-service, and global tax compliance for SaaS businesses.
+- [n8n](https://developer.paddle.com/get-started/automation/n8n.md): Build an n8n workflow with the Paddle Billing nodes that posts a Slack message each time a subscription is canceled, then explore other actions and events you can automate.
+- [Web monetization starter kit](https://developer.paddle.com/get-started/starter-kits/web-monetization.md): Step-by-step tutorial — deploy the Paddle Web Monetization Kit to Vercel, set up a product catalog, add a checkout button to your iOS app, and handle fulfillment using RevenueCat or webhooks.
+- [Cursor](https://developer.paddle.com/get-started/ai/cursor.md): Set up Cursor to build with Paddle by connecting the MCP servers, installing agent skills, and adding a Paddle rules file.
+- [Node.js](https://developer.paddle.com/get-started/quickstart/node.md): Install the Paddle Node.js SDK, initialize a client, make your first request, and verify webhook signatures.
+- [Mobile app devs](https://developer.paddle.com/get-started/how-paddle-works/mobile.md): How Paddle helps mobile app developers sell outside the App Store, with tax, chargebacks, and compliance handled for you.
+- [How Paddle works](https://developer.paddle.com/get-started/how-paddle-works.md): Paddle is the developer-first merchant of record, built for modern SaaS, mobile app, AI, and digital product companies. It helps you increase your revenue, decrease your costs, and reduce your risk.
+- [Claude Code](https://developer.paddle.com/get-started/ai/claude-code.md): Set up Claude Code to build with Paddle by installing the Paddle plugin, connecting the Paddle MCP server, and adding a CLAUDE.md file.
+- [Python](https://developer.paddle.com/get-started/quickstart/python.md): Install the Paddle Python SDK, initialize a client, make your first request, and verify webhook signatures.
+- [AI companies](https://developer.paddle.com/get-started/how-paddle-works/ai-companies.md): How Paddle lets AI companies sell as fast as they can build, with 200+ markets, 30+ currencies, and global merchant of record coverage.
+- [Quickstart](https://developer.paddle.com/get-started/quickstart.md): Get a step-by-step overview of how to get started with Paddle — including creating your catalog, previewing your pricing page, opening a checkout, and listening to webhooks.
+- [Codex](https://developer.paddle.com/get-started/ai/codex.md): Set up Codex to build with Paddle by installing the Paddle plugin, connecting the Paddle MCP server, and adding an AGENTS.md file.
+- [Go](https://developer.paddle.com/get-started/quickstart/go.md): Install the Paddle Go SDK, initialize a client, make your first request, and verify webhook signatures.
+- [Digital products](https://developer.paddle.com/get-started/how-paddle-works/digital-products.md): Sell software licenses, digital downloads, plugins, courses, and other one-off purchases globally. Paddle handles payments, tax, fraud, and global compliance.
+- [Starter kits](https://developer.paddle.com/get-started/starter-kits.md): Starter kits include everything you need to get started with Paddle.
+- [Frameworks](https://developer.paddle.com/get-started/frameworks.md): Step-by-step tutorials for adding Paddle Billing to an app built with a framework or library you already use.
+- [Build with AI tools](https://developer.paddle.com/get-started/ai.md): Build your Paddle integration and manage your business with AI tools.
+- [Gemini CLI](https://developer.paddle.com/get-started/ai/gemini-cli.md): Set up Gemini CLI to build with Paddle by installing the Paddle extension, connecting the Paddle MCP server, and adding a GEMINI.md file.
+- [PHP](https://developer.paddle.com/get-started/quickstart/php.md): Install the Paddle PHP SDK, initialize a client, make your first request, and verify webhook signatures.
+- [Automate with no-code tools](https://developer.paddle.com/get-started/automation.md): Connect Paddle to the other apps your team uses with no-code automation tools like Zapier and n8n.
+- [Paddle CLI](https://developer.paddle.com/get-started/quickstart/cli.md): Install the Paddle CLI, log in to Paddle, and run your first commands directly from your terminal.
+- [Dust](https://developer.paddle.com/get-started/ai/dust.md): Connect Paddle to Dust so your team can ask a Dust agent about your billing data and manage your Paddle account.
