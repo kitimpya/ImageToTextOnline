@@ -41,7 +41,8 @@ public static class Picker
         void GetResults(out ShellSelection.IShellItemArray a); void GetSelectedItems(out ShellSelection.IShellItemArray a);
     }
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Spec { [MarshalAs(UnmanagedType.LPWStr)] public string Name, Pattern; }
-    [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr h);
+    delegate bool Each(IntPtr h, IntPtr l); [DllImport("user32.dll")] static extern bool EnumThreadWindows(uint thread, Each e, IntPtr l); [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    static IntPtr Shown(uint thread) { IntPtr hit = 0; if (thread != 0) EnumThreadWindows(thread, (h, _) => { if (!IsWindowVisible(h) || ShellSelection.Class(h) != "#32770") return true; hit = h; return false; }, 0); return hit; }
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
     static IFileOpenDialog Make() => (IFileOpenDialog)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")));
@@ -57,14 +58,14 @@ public static class Picker
     public static bool CloseWhenShown; public static double LastMs;   // used by the speed test
     public static async Task<List<string>> Open(string title, string name, IEnumerable<string> extensions, IntPtr owner)
     {
-        if (Busy) return []; Busy = true; PandaWindow.Me.Working(true); var done = new TaskCompletionSource<List<string>>(); var watch = Stopwatch.StartNew(); var pattern = string.Join(";", extensions.Select(e => "*" + e));
+        if (Busy) return []; Busy = true; PandaWindow.Me.Working(true); var done = new TaskCompletionSource<List<string>>(); uint thread = 0; var watch = Stopwatch.StartNew(); var pattern = string.Join(";", extensions.Select(e => "*" + e));
         // the turning ring shows at once and stops as soon as Windows has the picker on the screen
-        var t = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(30) }; t.Tick += (_, _) => { var p = GetLastActivePopup(owner); if (p == owner || !IsWindowVisible(p)) return; t.Stop(); LastMs = watch.ElapsedMilliseconds; Speed.Slow("file picker", LastMs); PandaWindow.Me.Working(false); if (CloseWhenShown) PostMessageW(p, 0x10, 0, 0); }; t.Start();
+        var t = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(30) }; t.Tick += (_, _) => { var p = Shown(Volatile.Read(ref thread)); if (p == 0) return; t.Stop(); Native.SetForegroundWindow(p); LastMs = watch.ElapsedMilliseconds; Speed.Slow("file picker", LastMs); PandaWindow.Me.Working(false); if (CloseWhenShown) PostMessageW(p, 0x10, 0, 0); }; t.Start();
         Sta(() =>
         {
             try
             {
-                var d = Make(); d.GetOptions(out var o); d.SetOptions(o | 0x200 | 0x1000 | 0x800 | 0x40 | 0x8 | 0x2000000); d.SetTitle(title); d.SetFileTypes(1, [new Spec { Name = name, Pattern = pattern }]); var r = new List<string>();
+                Volatile.Write(ref thread, GetCurrentThreadId()); var d = Make(); d.GetOptions(out var o); d.SetOptions(o | 0x200 | 0x1000 | 0x800 | 0x40 | 0x8 | 0x2000000); d.SetTitle(title); d.SetFileTypes(1, [new Spec { Name = name, Pattern = pattern }]); var r = new List<string>();
                 int hr = d.Show(owner); if (hr == 0) { d.GetResults(out var a); r = ShellSelection.Paths(a); } else if (hr != unchecked((int)0x800704C7)) Marshal.ThrowExceptionForHR(hr); Marshal.ReleaseComObject(d); done.TrySetResult(r);
             }
             catch (Exception e) { done.TrySetException(e); }
