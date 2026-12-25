@@ -6,6 +6,9 @@ let currency = { KES: 'KES', USD: 'USD' }[new URLSearchParams(location.search).g
 function price() { $$('[data-price]').forEach(e => e.textContent = SHOW[currency]); $$('input[name=currency]').forEach(i => i.checked = i.value === currency); }
 $$('input[name=currency]').forEach(i => i.addEventListener('change', () => { currency = i.value; keep.set(currency); price(); })); price();
 
+const asked = new URLSearchParams(location.search).get('currency')?.toUpperCase() === 'USD';   // lets the sandbox tester open /checkout?currency=usd
+if ($('[data-buy]') && !asked) fetch('/api/shop').then(r => r.json()).then(s => { if (s.dollars) return; currency = 'KES'; $$('.pay').forEach(p => p.hidden = true); $$('.till form h2').forEach((h, i) => i ? h.textContent = 'Where should we send it?' : h.hidden = true); price(); }).catch(() => { });
+
 async function send(form, url, body) {
   const b = $('button[type=submit]', form), o = $('.oops', form), was = b.innerHTML; o.hidden = true; b.disabled = true; b.textContent = 'One moment…';
   try { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ([404, 405].includes(r.status) ? 'Buying is not open yet. Please try again a little later.' : '') || 'That did not work. Please try again.'); return j; }

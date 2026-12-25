@@ -9,6 +9,8 @@ const PRICE = { KES: 20000, USD: 200 }, SHOW = { KES: 'Ksh 200', USD: '$2' };
 // so a sandbox checkout opens only for the PADDLE_TESTER email address.
 const padTest = !(E.PADDLE_API_KEY || '').startsWith('pdl_live_'), padMixed = !!E.PADDLE_API_KEY && !!E.PADDLE_CLIENT_TOKEN && !E.PADDLE_CLIENT_TOKEN.startsWith(padTest ? 'test_' : 'live_'); if (padMixed) console.warn('Paddle is off: one key is for the sandbox and the other for live.');
 const PAD = !padMixed && E.PADDLE_API_KEY && E.PADDLE_CLIENT_TOKEN && E.PADDLE_PRICE_ID ? { test: padTest } : null, PADDLE = E.PADDLE_API || (PAD?.test ? 'https://sandbox-api.paddle.com' : 'https://api.paddle.com');
+// Dollars are offered only when somebody can take them: live Paddle, or a Paystack account with dollars switched on (PAYSTACK_USD=yes).
+const DOLLARS = !!PAD && !PAD.test || E.PAYSTACK_USD === 'yes';
 const padFor = email => !!PAD && (!PAD.test || !!E.PADDLE_TESTER && email.toLowerCase() === E.PADDLE_TESTER.trim().toLowerCase());
 const need = ['SITE_URL', 'SUPABASE_URL', 'SUPABASE_KEY', 'PANDA_SHOP_KEY', ...(PAD && !PAD.test ? [] : ['PAYSTACK_SECRET_KEY']), 'RESEND_API_KEY', 'EMAIL_FROM'].filter(k => !E[k]);
 if (need.length) console.warn('Missing settings: ' + need.join(', ') + '. The page works, but buying stays off until they are set.');
@@ -35,11 +37,11 @@ async function checkout(b, req) {
   if (currency === 'USD' && padFor(email)) try {   // the order remembers its Paddle transaction in front of its source
     const t = await paddle('/transactions', { items: [{ price_id: E.PADDLE_PRICE_ID, quantity: 1 }], custom_data: { reference } }); if (!TXN.test(t.id + '|')) throw new Error('unexpected transaction id');
     await db('create', { ...row, source: t.id + '|' + row.source }); return { paddle: { transaction: t.id, token: E.PADDLE_CLIENT_TOKEN, test: PAD.test, email, done: `${SITE}/thank-you?reference=${reference}` } };
-  } catch (e) { console.error('paddle', e.message); if (!E.PAYSTACK_SECRET_KEY) throw new Say('The payment page could not be opened. Please try again in a minute.', 502); }
+  } catch (e) { console.error('paddle', e.message); if (!E.PAYSTACK_SECRET_KEY) throw new Say('The payment page could not be opened. Please try again in a minute.', 409); }
   if (!E.PAYSTACK_SECRET_KEY) throw new Say('Payments in Ksh are not open yet. Please choose $2 and pay by card.', 503);
   await db('create', row);
   try { const r = await paystack('/transaction/initialize', { email, amount: PRICE[currency], currency, reference, callback_url: `${SITE}/thank-you`, metadata: { cancel_action: `${SITE}/checkout`, custom_fields: [{ display_name: 'Product', variable_name: 'product', value: 'ImageToText Panda for Windows' }] } }); return { url: r.data.authorization_url }; }
-  catch (e) { console.error('checkout', e.message); throw new Say(currency === 'USD' && /currency/i.test(e.message) ? 'Dollar payments are not available right now. Please choose Ksh and pay by card or M-PESA.' : 'The payment page could not be opened. Please try again in a minute.', 502); }
+  catch (e) { console.error('checkout', currency, e.message); throw new Say(currency === 'USD' ? 'Dollar payments are not available right now. Please choose Ksh and pay by card or M-PESA.' : 'The payment page could not be opened. Please try again in a minute.', 409); }   // not 502: Cloudflare would hide the message
 }
 /** Asks Paystack whether the order is really paid, then sends the email once. Safe to call many times. */
 const busy = new Map();
@@ -136,7 +138,7 @@ const hits = new Map(); const limit = (req, what, max) => { const ip = String(re
 export const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'), p = u.pathname.length > 1 ? u.pathname.replace(/\/+$/, '') : '/';
   try {
-    if (p === '/health') return json(res, 200, { ok: true, ready: need.length === 0, paddle: PAD ? PAD.test ? 'sandbox' : 'live' : 'off' });
+    if (p === '/health') return json(res, 200, { ok: true, ready: need.length === 0, paddle: PAD ? PAD.test ? 'sandbox' : 'live' : 'off', paystack: (/^sk_(live|test)_/.exec(E.PAYSTACK_SECRET_KEY || '') || [])[1] || 'off', dollars: DOLLARS });
     if (req.method === 'POST') {
       if (p === '/api/checkout') { limit(req, 'buy', 12); return json(res, 200, await checkout(await read(req), req)); }
       if (p === '/api/resend') { limit(req, 'again', 4); const b = await read(req), email = String(b.email || '').trim(); if (!goodEmail(email)) throw new Say('Please enter the email address you paid with.'); if (need.length) throw new Say('This is not open yet.', 503); const [o] = await db('by_email', { email }); if (o) await mail(o, true); return json(res, 200, { ok: true }); }
@@ -151,6 +153,7 @@ export const server = http.createServer(async (req, res) => {
       return json(res, 404, { error: 'Not found' });
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Not allowed' });
+    if (p === '/api/shop') return json(res, 200, { dollars: DOLLARS });
     if (p === '/api/paddle') return json(res, 200, PAD ? { token: E.PADDLE_CLIENT_TOKEN, test: PAD.test } : {});
     if (p === '/api/order') { limit(req, 'order', 200); const r = u.searchParams.get('reference') || ''; if (!REF.test(r) || need.length) throw new Say('This order was not found.', 404); const o = await settle(r); if (!o) throw new Say('This order was not found.', 404); const [a, d] = o.email.split('@'); return json(res, 200, { status: o.status, state: o.state, emailed: !!o.emailed_at, email: a.slice(0, 2) + '•••@' + d, download: o.status === 'paid' ? link(r) : undefined }); }
     if (p === '/launcher') return launcher(req, res, u.searchParams);

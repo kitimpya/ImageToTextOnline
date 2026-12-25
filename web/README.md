@@ -15,6 +15,7 @@ A small website that sells ImageToText Panda: landing page, Paystack checkout, d
 | `PADDLE_PRICE_ID` | The $2 price, starts with `pri_` |
 | `PADDLE_WEBHOOK_SECRET` | The secret key of the notification destination (starts with `pdl_ntfset_`) |
 | `PADDLE_TESTER` | Only for the sandbox: the one email address that may pay with test cards |
+| `PAYSTACK_USD` | Optional. `yes` when your Paystack account can take dollars. Otherwise dollars are offered only with live Paddle |
 | `RESEND_API_KEY` | From Resend, API Keys, with sending access |
 | `EMAIL_FROM` | Such as `ImageToText Panda <panda@example.com>`, on a domain verified in Resend |
 | `SUPPORT_EMAIL` | Optional. Shown on the site and in emails |
