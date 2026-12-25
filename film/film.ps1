@@ -22,6 +22,6 @@ $c = New-SelfSignedCertificate -DnsName imagetotextonline.co.ke -CertStoreLocati
 Start-Process app\PandaSetup.exe -ArgumentList '/S' -Wait; $d = "$env:LOCALAPPDATA\ImageToTextPanda"; New-Item $d -ItemType Directory -Force | Out-Null; '{"Welcomed":true,"Parked":true,"X":1420,"Y":540,"Size":84,"Theme":"light"}' | Set-Content "$d\settings.json"
 Get-Process ImageToTextPanda -ErrorAction SilentlyContinue | Stop-Process -Force; $exe = "$env:LOCALAPPDATA\Programs\ImageToTextPanda\ImageToTextPanda.exe"; "Panda: $(Test-Path $exe)"
 dotnet build film/Director -c Release -o director -v q; Start-Process $exe; Start-Sleep 8
-./director/Director.exe; "director $LASTEXITCODE"; Copy-Item "$docs\Prices.xlsx", "$docs\Rental agreement - signed.pdf" . -ErrorAction SilentlyContinue; Copy-Item "$docs\Panda Converter\*" . -ErrorAction SilentlyContinue; Copy-Item "$d\log.txt" panda-log.txt -ErrorAction SilentlyContinue
+./director/Director.exe; "director $LASTEXITCODE"; Copy-Item "$docs\Prices.xlsx", "$docs\Rental agreement - signed.pdf", "$docs\Service contract - signed.pdf" . -ErrorAction SilentlyContinue; Copy-Item "$docs\Panda Converter\*" . -ErrorAction SilentlyContinue; Copy-Item "$d\log.txt" panda-log.txt -ErrorAction SilentlyContinue
 if (Test-Path film.mkv) { ffprobe -v error -show_entries format=start_time,duration,size film.mkv }
 exit 0
