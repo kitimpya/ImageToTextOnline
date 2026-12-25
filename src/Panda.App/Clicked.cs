@@ -39,14 +39,19 @@ public static class Clicked
         catch (Exception e) when (e is ElementNotAvailableException or COMException or InvalidOperationException or TimeoutException) { if (App.Testing) Trail.Add(e.Message); }
     }
     static string Value(AutomationElement e) { try { return e.TryGetCurrentPattern(ValuePattern.Pattern, out var v) ? ((ValuePattern)v).Current.Value : null; } catch (Exception x) when (x is ElementNotAvailableException or InvalidOperationException or COMException) { return null; } }
+    /// <summary>The picture at this point, even when the website has put an invisible layer over it.</summary>
+    static AutomationElement Under(AutomationElement e, Point at)
+    {
+        AutomationElement best = null; double small = double.MaxValue; var ask = new CacheRequest(); ask.Add(AutomationElement.BoundingRectangleProperty); using (ask.Activate()) foreach (AutomationElement x in e.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Image))) if (x.Cached.BoundingRectangle is { IsEmpty: false } b && b.Contains(at) && b.Width > 40 && b.Height > 40 && b.Width * b.Height < small) { small = b.Width * b.Height; best = x; } return best;
+    }
     static Hit Read(Native.POINT p)
     {
         var at = new Point(p.X, p.Y); var e = AutomationElement.FromPoint(at); AutomationElement image = null; string link = null, page = null; var walk = TreeWalker.ControlViewWalker;
         for (int up = 0; e != null && up < 60; up++, e = walk.GetParent(e))
         {
-            var c = e.Current; var kind = c.ControlType; if (App.Testing) Trail.Add($"{up} {kind.ProgrammaticName.Replace("ControlType.", "")} '{c.Name}' {Value(e)}"); if (kind == ControlType.Document) { page = Value(e); if (page?.StartsWith("http", StringComparison.OrdinalIgnoreCase) == true) break; continue; }
+            var c = e.Current; var kind = c.ControlType; if (App.Testing) Trail.Add($"{up} {kind.ProgrammaticName.Replace("ControlType.", "")} '{c.Name}' {Value(e)}"); if (kind == ControlType.Document) { page = Value(e); if (image == null) image = Under(e, at); if (page?.StartsWith("http", StringComparison.OrdinalIgnoreCase) == true) break; continue; }
             if (image == null && kind == ControlType.Image) image = e; if (kind == ControlType.Hyperlink && link == null) link = Value(e);
-            if (image == null && up < 4) { var r = c.BoundingRectangle; if (!r.IsEmpty && r.Width * r.Height < 4_000_000) foreach (AutomationElement x in e.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Image))) if (x.Current.BoundingRectangle is { IsEmpty: false } b && b.Contains(at) && b.Width > 40 && b.Height > 40) { image = x; break; } }
+            if (image == null && up < 4) { var r = c.BoundingRectangle; if (!r.IsEmpty && r.Width * r.Height < 4_000_000) image = Under(e, at); }
         }
         if (image == null) return null; var box = image.Current.BoundingRectangle; if (box.Width < 32 || box.Height < 32) return null; var url = WebPicture.FromLink(Value(image)) ?? WebPicture.FromLink(link); if (url == null && page == null) return null; return new Hit { Url = url, Page = page, Name = image.Current.Name, W = box.Width, H = box.Height };
     }
