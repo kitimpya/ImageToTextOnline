@@ -1,6 +1,6 @@
 # Buys nothing, but does everything else a buyer does: download by order, install the launcher, then the panda
 $ErrorActionPreference = "Stop"; Copy-Item installer\PandaLauncher.msi (New-Item web\public\download -ItemType Directory -Force).FullName -Force; Remove-Item shop-code.txt -ErrorAction SilentlyContinue
-$shop = Start-Process node -ArgumentList 'installer/launcher/test-shop.mjs' -PassThru -NoNewWindow; for ($i = 0; $i -lt 40 -and -not (Test-Path shop-code.txt); $i++) { Start-Sleep -Milliseconds 500 }; $code = Get-Content shop-code.txt; $order, $key = $code.Split('.')
+$shop = Start-Process node -ArgumentList 'installer/launcher/test-shop.mjs' -PassThru -NoNewWindow; for ($i = 0; $i -lt 240 -and -not (Test-Path shop-code.txt); $i++) { Start-Sleep -Milliseconds 500 }; $code = Get-Content shop-code.txt; $order, $key = $code.Split('.')
 $out = (New-Item selftest\launcher -ItemType Directory -Force).FullName; $r = Invoke-WebRequest "http://127.0.0.1:8098/launcher?order=$order&key=$key"; $name = [regex]::Match([string]$r.Headers['Content-Disposition'], 'filename="(.+)"').Groups[1].Value; $msi = "$out\$($name -replace '\.msi$', ' (1).msi')"; [IO.File]::WriteAllBytes($msi, $r.Content); "Downloaded $name, $([math]::Round($r.Content.Length / 1kb)) KB"
 ./installer/launcher/pictures.ps1 $msi $out   # by hand, page by page
 Get-Process PandaLauncher -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1
