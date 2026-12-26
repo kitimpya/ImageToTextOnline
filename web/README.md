@@ -22,7 +22,7 @@ A small website that sells ImageToText Panda: landing page, Paystack checkout, d
 
 `/health` shows `"ready": true` when every required setting is there.
 
-**Orders** are in Supabase, table `panda.orders`. **The installer** is in the private storage bucket `panda-files`. **Prices** are at the top of `server.mjs`, and also in `public/site.js` and `public/index.html`.
+**Orders** are in Supabase, table `panda.orders`. **The installer** is in the private bucket `panda-files` of the ImageToText project, in parts of 24 MB; the function `panda-files` there names the version, size and SHA-256. If it cannot be reached, the shop uses the first storage (`SUPABASE_URL`). **Prices** are at the top of `server.mjs`, and also in `public/site.js` and `public/index.html`.
 
 **Paystack webhook** is optional. The shop checks unfinished orders with Paystack every two minutes. If this Paystack account has no other webhook, set it to `SITE_URL/api/paystack/webhook` for faster emails.
 

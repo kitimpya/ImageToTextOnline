@@ -89,10 +89,15 @@ Order ${o.reference}, ${SHOW[o.currency]} paid once.`;
 async function sweep() { if (need.length) return; try { for (const o of await db('unfinished')) await settle(o.reference).catch(e => console.error('sweep', e.message)); } catch (e) { console.error('sweep', e.message); } }
 
 // ---------- installer ----------
+// The newest app is in the ImageToText project in Supabase. It needs no key: the shop sends a random number, and Supabase asks this website if it was really sent.
+const FILES = (E.FILES_URL || 'https://aautylhfgowdfqbbivyz.supabase.co').replace(/\/+$/, ''), sent = new Set();
 let release;   // the file is fetched once from private storage, checked, then served from this computer's disk
-const getRelease = () => release ??= fetchRelease().catch(e => { release = null; throw e; });
-async function fetchRelease() {
-  const m = await call(`${E.SUPABASE_URL}/functions/v1/panda-files`, { method: 'POST', headers: { 'x-panda-key': E.PANDA_SHOP_KEY, 'content-type': 'application/json' }, body: '{}' }); const file = path.join(os.tmpdir(), `panda-${m.sha256}.exe`);
+const getRelease = () => release ??= fetchRelease().then(f => { if (f.old) setTimeout(() => { release = null; }, 60000).unref(); return f; }).catch(e => { release = null; throw e; });
+async function newest() { const nonce = crypto.randomBytes(32).toString('hex'); sent.add(nonce); try { return await call(`${FILES}/functions/v1/panda-files`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nonce }) }, 20000); } finally { sent.delete(nonce); } }
+/** While a new shop is starting, Supabase may still reach the old one. Then the file in the first storage is used and the newest is asked for again a minute later. */
+async function fetchRelease() { try { return await fetchFile(await newest()); } catch (e) { console.error('newest installer', e.message); return { ...await fetchFile(await call(`${E.SUPABASE_URL}/functions/v1/panda-files`, { method: 'POST', headers: { 'x-panda-key': E.PANDA_SHOP_KEY, 'content-type': 'application/json' }, body: '{}' })), old: true }; } }
+async function fetchFile(m) {
+  const file = path.join(os.tmpdir(), `panda-${m.sha256}.exe`);
   if (!(fs.existsSync(file) && fs.statSync(file).size === m.size)) {
     const tmp = file + '.' + process.pid, hash = crypto.createHash('sha256'); fs.writeFileSync(tmp, ''); for (const u of m.urls) { const r = await fetch(u); if (!r.ok) throw new Error('installer part ' + r.status); await pipeline(Readable.fromWeb(r.body), async function* (s) { for await (const c of s) { hash.update(c); yield c; } }, fs.createWriteStream(tmp, { flags: 'a' })); }
     if (hash.digest('hex') !== m.sha256) { fs.rmSync(tmp); throw new Error('installer is damaged'); } fs.renameSync(tmp, file);
@@ -177,6 +182,7 @@ const desk = new Map(fs.readdirSync(path.join(HERE, 'admin')).map(n => { const b
 export const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'), p = u.pathname.length > 1 ? u.pathname.replace(/\/+$/, '') : '/';
   try {
+    if (p === '/api/release-check') { const n = u.searchParams.get('n') || ''; return sent.has(n) ? json(res, 200, { sent: n }) : json(res, 404, { error: 'Not found' }); }
     if (p === '/health') return json(res, 200, { ok: true, ready: need.length === 0, paddle: PAD ? PAD.test ? 'sandbox' : 'live' : 'off', paystack: (/^sk_(live|test)_/.exec(E.PAYSTACK_SECRET_KEY || '') || [])[1] || 'off', dollars: DOLLARS });
     if (p.startsWith('/api/admin/')) return await admin(req, res, p);
     if (desk.has(p) && req.method === 'GET') { res.setHeader('x-robots-tag', 'noindex, nofollow'); return file(req, res, desk.get(p)); }
