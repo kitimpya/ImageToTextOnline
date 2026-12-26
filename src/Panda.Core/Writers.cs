@@ -76,7 +76,9 @@ public static class DocxWriter
         Paragraph Tiny(double h = 1) => new(new ParagraphProperties(new SpacingBetweenLines { Before = "0", After = "0", Line = Tw(Math.Max(1, h)), LineRule = LineSpacingRuleValues.Exact }));
         void Gap(double h) { if (lastPar?.ParagraphProperties is { } q) { if (h > .5) (q.SpacingBetweenLines ??= new()).After = Tw(h); } else if (h > .5 || body.LastChild is WTable) body.Append(Tiny(h)); }
         static bool Alike(string a, string b) { if (a == b) return true; var x = a.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries); var y = b.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries); static string Digits(string[] v) => string.Join(' ', v.Where(t => t.Any(char.IsDigit)).Order()); return x.Length > 0 && y.Length > 0 && Digits(x) == Digits(y) && x.Intersect(y).Count() * 2.0 / (x.Distinct().Count() + y.Distinct().Count()) > .7; }
-        WRun Place(OpenXmlPart to, Float f) { if (f.Data != null) return new WRun(new Drawing(Anchor(to, f, id++))); uint n = id; id += (uint)(f.Layers?.Count ?? 0) + 1; return new WRun(new AlternateContent(Shape(f, n, f.Lines == null ? "" : string.Concat(f.Lines.Select(q => Exactly(q).OuterXml))))); }
+        WRun Place(OpenXmlPart to, Float f) { if (f.Data != null) return new WRun(new Drawing(Anchor(to, f, id++))); uint n = id; id += (uint)(f.Layers?.Count ?? 0) + 1; var pic = new DocumentFormat.OpenXml.Wordprocessing.Picture(Shape(f, n));
+            // the paragraphs are added as they are: read back from text, their left indent would get a name that Word does not know
+            if (f.Lines != null) { var into = pic.Descendants<TextBoxContent>().First(); foreach (var q in f.Lines) into.Append(Exactly(q)); } return new WRun(pic); }
         void Floating(Paragraph to) { foreach (var f in waiting) to.Append(Place(main, f)); waiting = []; }
         void Close() { if (sheet == null) return; if (lastPar == null) body.Append(lastPar = Tiny()); Floating(lastPar); (lastPar.ParagraphProperties ??= new()).Append(Section(sheet)); lastPar = null; }
         SectionProperties Section(Sheet s)
@@ -134,24 +136,18 @@ public static class DocxWriter
             new A.Graphic(new A.GraphicData(new PIC.Picture(new PIC.NonVisualPictureProperties(new PIC.NonVisualDrawingProperties { Id = id, Name = "Picture " + id }, new PIC.NonVisualPictureDrawingProperties()), new PIC.BlipFill(new A.Blip { Embed = to.GetIdOfPart(part) }, new A.Stretch(new A.FillRectangle())), new PIC.ShapeProperties(new A.Transform2D(new A.Offset { X = 0, Y = 0 }, new A.Extents { Cx = cx, Cy = cy }), new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle }))) { Uri = "http://schemas.openxmlformats.org/drawingml/2006/picture" }))
         { DistanceFromTop = 0, DistanceFromBottom = 0, DistanceFromLeft = 0, DistanceFromRight = 0, SimplePos = false, RelativeHeight = id, BehindDoc = true, Locked = false, LayoutInCell = true, AllowOverlap = true };
     }
-    /// <summary>A Word shape: a coloured area, a text box, or a drawing whose colours are separate parts of one group.</summary>
-    static string Shape(Float f, uint id, string text)
+    /// <summary>A Word shape: a coloured area, a text box, or a drawing whose colours are separate parts of one group.
+    /// It is written in the classic format, which every version of Word opens. The newer format needs a second copy for older versions, and Word can refuse the whole file.</summary>
+    static string Shape(Float f, uint id)
     {
-        long cx = Math.Max(1, (long)(f.W * 12700)), cy = Math.Max(1, (long)(f.H * 12700)); const string wps = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape", wpg = "http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"; string alt = System.Security.SecurityElement.Escape(Clean(f.Alt)), size = $"<a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm>", box = "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>", none = "<a:ln><a:noFill/></a:ln>", body, uri = wps, need = "wps";
-        string Fill(string c) => $"<a:solidFill><a:srgbClr val=\"{c}\"/></a:solidFill>"; const string plain = "<wps:bodyPr/>";
-        if (f.Lines != null) body = $"<wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr>{size}{box}<a:noFill/>{none}</wps:spPr><wps:txbx><w:txbxContent>{text}</w:txbxContent></wps:txbx><wps:bodyPr wrap=\"none\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"t\"><a:noAutofit/></wps:bodyPr></wps:wsp>";
-        else if (f.Fill != null) body = $"<wps:wsp><wps:cNvSpPr/><wps:spPr>{size}{box}{Fill(f.Fill)}{none}</wps:spPr>{plain}</wps:wsp>";
-        else
-        {
-            string One(Shapes.Layer l, string name)
-            {
-                var sb = new StringBuilder(); foreach (var r in l.Rings) { sb.Append($"<a:moveTo><a:pt x=\"{r[0].X}\" y=\"{r[0].Y}\"/></a:moveTo>"); foreach (var (x, y) in r.Skip(1)) sb.Append($"<a:lnTo><a:pt x=\"{x}\" y=\"{y}\"/></a:lnTo>"); sb.Append("<a:close/>"); }
-                return $"<wps:wsp>{name}<wps:cNvSpPr/><wps:spPr>{size}<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l=\"0\" t=\"0\" r=\"r\" b=\"b\"/><a:pathLst><a:path w=\"{f.Wide}\" h=\"{f.Tall}\">{sb}</a:path></a:pathLst></a:custGeom>{Fill(l.Color)}{none}</wps:spPr>{plain}</wps:wsp>";
-            }
-            if (f.Layers.Count == 1) body = One(f.Layers[0], ""); else { uri = wpg; need = "wpg"; uint n = id + 1; body = $"<wpg:wgp><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm></wpg:grpSpPr>{string.Concat(f.Layers.Select(l => One(l, $"<wps:cNvPr id=\"{n}\" name=\"Part {n++}\"/>")))}</wpg:wgp>"; }
-        }
-        string kind = f.Lines != null ? "Text " : f.Fill != null ? "Background " : "Drawing "; bool behind = f.Fill != null || f.Band == 0 && f.W * f.H > 40000;
-        return $"<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wps=\"{wps}\" xmlns:wpg=\"{wpg}\"><mc:Choice Requires=\"{need}\"><w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" simplePos=\"0\" relativeHeight=\"{id}\" behindDoc=\"{(behind ? 1 : 0)}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"page\"><wp:posOffset>{(long)(f.X * 12700)}</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"{(f.Line != null ? "line" : "page")}\"><wp:posOffset>{(long)((f.Line ?? f.Y) * 12700)}</wp:posOffset></wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><wp:wrapNone/><wp:docPr id=\"{id}\" name=\"{kind}{id}\" descr=\"{alt}\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"{uri}\">{body}</a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice></mc:AlternateContent>";
+        static string N(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture); bool behind = f.Fill != null || f.Band == 0 && f.W * f.H > 40000; string alt = System.Security.SecurityElement.Escape(Clean(f.Alt ?? "")), kind = f.Lines != null ? "Text" : f.Fill != null ? "Background" : "Drawing";
+        string place = $"id=\"{kind}{id}\" alt=\"{alt}\" style=\"position:absolute;margin-left:{N(f.X)}pt;margin-top:{N(f.Y)}pt;width:{N(Math.Max(.1, f.W))}pt;height:{N(Math.Max(.1, f.H))}pt;z-index:{(behind ? (long)id - 100000 : id)};mso-position-horizontal-relative:page;mso-position-vertical-relative:page\"", body;
+        static string Path(Shapes.Layer l) { var sb = new StringBuilder(); foreach (var r in l.Rings) { sb.Append($"m{r[0].X},{r[0].Y}l"); sb.AppendJoin(',', r.Skip(1).Select(p => $"{p.X},{p.Y}")); sb.Append('x'); } return sb.Append('e').ToString(); }
+        if (f.Lines != null) body = $"<v:rect {place} filled=\"f\" stroked=\"f\"><v:textbox inset=\"0,0,0,0\"><w:txbxContent></w:txbxContent></v:textbox></v:rect>";
+        else if (f.Fill != null) body = $"<v:rect {place} fillcolor=\"#{f.Fill}\" stroked=\"f\"/>";
+        else if (f.Layers.Count == 1) body = $"<v:shape {place} coordsize=\"{f.Wide},{f.Tall}\" path=\"{Path(f.Layers[0])}\" fillcolor=\"#{f.Layers[0].Color}\" stroked=\"f\"/>";
+        else { uint n = id; body = $"<v:group {place} coordorigin=\"0,0\" coordsize=\"{f.Wide},{f.Tall}\">{string.Concat(f.Layers.Select(l => $"<v:shape id=\"Part{++n}\" style=\"position:absolute;left:0;top:0;width:{f.Wide};height:{f.Tall}\" coordsize=\"{f.Wide},{f.Tall}\" path=\"{Path(l)}\" fillcolor=\"#{l.Color}\" stroked=\"f\"/>"))}</v:group>"; }
+        return $"<w:pict xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:v=\"urn:schemas-microsoft-com:vml\">{body}</w:pict>";
     }
     /// <summary>Removes characters that are not allowed inside Word files.</summary>
     static string Clean(string s) => new((s ?? "").Where(c => c >= ' ' || c is '\n' or '\t').ToArray());

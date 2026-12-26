@@ -19,11 +19,17 @@ async Task<ConvertResult> Run(string id, string[] files, Action<ConvertJob> set 
 async Task T(string id, string[] files, Action<ConvertResult> check, Action<ConvertJob> set = null, string label = null)
 {
     var sw = System.Diagnostics.Stopwatch.StartNew(); label ??= Tools.Get(id)?.Name ?? id;
-    try { var r = await Run(id, files, set); Is(r.Failed.Count == 0, "failed: " + string.Join(";", r.Failed)); check(r); ok++; Console.WriteLine($"PASS {label} ({sw.ElapsedMilliseconds} ms)"); }
+    try { var r = await Run(id, files, set); Is(r.Failed.Count == 0, "failed: " + string.Join(";", r.Failed)); check(r); foreach (var f in r.Files.Where(f => f.EndsWith(".docx"))) OpensInWord(f); ok++; Console.WriteLine($"PASS {label} ({sw.ElapsedMilliseconds} ms)"); }
     catch (Exception e) { bad++; Console.WriteLine($"FAIL {label}: {e.GetType().Name} {e.Message.Split('\n')[0]} {(e is FriendlyException ? "" : e.StackTrace?.Split('\n').FirstOrDefault(x => x.Contains("Panda.Core"))?.Trim())}"); }
 }
 async Task Fails<E>(string label, Func<Task> a) where E : Exception { try { await a(); bad++; Console.WriteLine("FAIL " + label + ": no error"); } catch (E) { ok++; Console.WriteLine("PASS " + label); } catch (Exception e) { bad++; Console.WriteLine($"FAIL {label}: {e.GetType().Name} {e.Message}"); } }
 
+// every Word file must open in every Word: nothing in it may be unknown to an older version
+void OpensInWord(string f)
+{
+    using (var z = System.IO.Compression.ZipFile.OpenRead(f)) foreach (var e in z.Entries.Where(e => e.FullName.EndsWith(".xml"))) { using var r = new StreamReader(e.Open()); var t = r.ReadToEnd(); foreach (var no in new[] { "AlternateContent", "schemas.microsoft.com/office/word/2010", " w:start=", " w:end=" }) if (e.FullName.StartsWith("word/") && !(no[1] == 'w' && !System.Text.RegularExpressions.Regex.IsMatch(t, @"<w:ind\b[^>]*" + no)) && t.Contains(no)) throw new Exception($"{e.FullName} has{no}, which some versions of Word refuse"); }
+    foreach (var v in new[] { DocumentFormat.OpenXml.FileFormatVersions.Office2007, DocumentFormat.OpenXml.FileFormatVersions.Office2010, DocumentFormat.OpenXml.FileFormatVersions.Microsoft365 }) { using var d = WordprocessingDocument.Open(f, false, new OpenSettings { MarkupCompatibilityProcessSettings = new(MarkupCompatibilityProcessMode.ProcessAllParts, v) }); var bad = new DocumentFormat.OpenXml.Validation.OpenXmlValidator(v).Validate(d).FirstOrDefault(); if (bad != null) throw new Exception($"not valid for {v}: {bad.Description} at {bad.Node?.LocalName}"); }
+}
 void Check(string n, bool c) { if (c) { ok++; Console.WriteLine("PASS " + n); } else { bad++; Console.WriteLine("FAIL " + n); } }
 await T("image-text", ["note.jpg"], r => Is(r.Text.Contains("The delivery arrives on Monday morning at nine.") && r.Text.StartsWith("Meeting Notes") && r.Text.Contains("at nine." + Environment.NewLine + "Please bring") && File.ReadAllText(r.Files[0]) == r.Text, r.Text));
 foreach (var turned in new[] { false, true })   // a chat with a light poster on a dark page, at the size it has on a screen
@@ -38,7 +44,7 @@ await T("pdf-word", ["letter_scan.pdf"], r =>
 {   // a slightly tilted scan of a letter must come out looking like the letter
     using var d = WordprocessingDocument.Open(r.Files[0], false); var m = d.MainDocumentPart; var b = m.Document.Body; var runs = b.Descendants<DocumentFormat.OpenXml.Wordprocessing.Run>().ToList(); var t = b.InnerText; bool Run(string x, Func<DocumentFormat.OpenXml.Wordprocessing.RunProperties, bool> f) => runs.Any(q => q.InnerText.Contains(x) && q.RunProperties != null && f(q.RunProperties));
     Is(t.Contains("Dear Amina,") && t.Contains("Yours faithfully,"), t); Is(b.Descendants<DocumentFormat.OpenXml.Wordprocessing.SectionProperties>().Count() == 1, "one page"); Is(m.HeaderParts.Any(h => h.Header.InnerText.Contains("Riverside Traders")), "letterhead text can be edited"); Is(!m.ImageParts.Any() && !m.HeaderParts.Any(h => h.ImageParts.Any()), "no pictures, only shapes"); Is(Run("OFFER OF EMPLOYMENT", p => p.Bold != null && p.Underline != null), "bold underlined heading"); Is(Run("Managing Director", p => p.Italic != null), "italic");
-    Is(m.StyleDefinitionsPart.Styles.OuterXml.Contains("Times New Roman") || m.Document.OuterXml.Contains("Times New Roman"), "typeface"); Is(b.Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.Anchor>().Any(), "signature"); Is(b.Descendants<DocumentFormat.OpenXml.Wordprocessing.Indentation>().Any(x => x.Hanging != null), "numbered paragraphs"); Is(!new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(d).Any(), "valid file");
+    Is(m.StyleDefinitionsPart.Styles.OuterXml.Contains("Times New Roman") || m.Document.OuterXml.Contains("Times New Roman"), "typeface"); Is(b.Descendants<DocumentFormat.OpenXml.Wordprocessing.Picture>().Any(), "signature"); Is(b.Descendants<DocumentFormat.OpenXml.Wordprocessing.Indentation>().Any(x => x.Hanging != null), "numbered paragraphs"); Is(!new DocumentFormat.OpenXml.Validation.OpenXmlValidator().Validate(d).Any(), "valid file");
 }, label: "PDF to Word (scanned letter keeps its look)");
 await T("pdf-word", ["running.pdf"], r =>
 {   // repeated lines go into the header and footer; headings of the page stay in the text
