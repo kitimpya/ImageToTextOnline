@@ -5,13 +5,13 @@ using SkiaSharp;
 namespace Panda.Core;
 
 /// <summary>Writes a name the way a signature artist does: big looping initials drawn as pen strokes, a tiny quick scribble, and sweeps that grow out of the strokes. No font is used.</summary>
-public static class Signature
+public static partial class Signature
 {
     record Stroke(bool Out, bool Full, SKPoint[] P, bool[] Sharp);
     record Cap(SKPoint Join, List<Stroke> S);
     record Letter(float Next, List<(SKPoint[] P, bool[] Sharp)> S);
     /// <summary>One way to sign, in initials' units. Drop and Tuck place the next word, Climb tilts the whole line, Stretch widens the loops, Alt picks the other shape of some initials.</summary>
-    record Look(float One, float Two, float Small, float Lean, float Stretch, float Drop, float Tuck, float Climb, string Sweep, string End, float Pen, bool Alt);
+    record Look(float One, float Two, float Small, float Lean, float Stretch, float Drop, float Tuck, float Climb, string Sweep, string End, float Pen, bool Alt, float Bold = 1);
     static readonly Look[] Looks =
     [
         new(1.00f, 1.00f, .068f, .00f, 1.00f, .00f, .10f, 0, "", "over", 1.00f, false),
@@ -23,8 +23,19 @@ public static class Signature
         new(1.10f, 1.08f, .072f, -.04f, .90f, .00f, .00f, 0, "", "curl", 1.05f, false),
         new(1.00f, 1.00f, .072f, .00f, 1.00f, .00f, .04f, 0, "rule", "curl", 1.10f, true),
         new(.92f, .96f, .074f, .08f, 1.06f, .14f, .06f, 0, "return", "line", 1.45f, true),
+        // the name itself in a bold hand that can be read, with thin loops and a marked line
+        new(.86f, .84f, .165f, .10f, 1.10f, .00f, .02f, .05f, "mark", "rise", 1.35f, false, 1.9f),
+        new(.90f, .88f, .150f, .06f, 1.16f, .10f, .02f, 0, "mark", "halo", 1.30f, true, 1.9f),
+        new(.84f, .84f, .170f, .12f, 1.05f, .30f, .40f, .04f, "return", "rise", 1.35f, false, 1.8f),
+        new(.88f, .86f, .155f, .04f, 1.20f, .00f, .00f, 0, "", "halo", 1.30f, false, 2.0f),
+        new(.80f, .80f, .180f, .14f, 1.10f, .05f, .02f, .08f, "under", "rise", 1.50f, true, 1.9f),
+        new(.92f, .90f, .145f, .02f, 1.20f, .00f, .02f, .06f, "embrace", "rise", 1.25f, false, 1.9f),
+        new(.84f, .82f, .165f, .08f, 1.12f, .20f, .10f, 0, "mark", "line", 1.60f, true, 1.8f),
+        new(.86f, .86f, .160f, .10f, 1.00f, .00f, .02f, .03f, "rule", "halo", 1.35f, false, 1.9f),
+        new(.80f, .78f, .185f, .16f, 1.08f, .45f, .60f, .06f, "mark", "curl", 1.45f, false, 1.9f),
     ];
-    public static int Count => Looks.Length;
+    /// <summary>Nine ways in each kind of handwriting: artistic, bold name, Arabic.</summary>
+    public const int Count = 9;
 
     static IEnumerable<string[]> Lines(string f) => new StreamReader(typeof(Signature).Assembly.GetManifestResourceStream("sig." + f)).ReadToEnd().Split('\n').Select(x => x.Trim()).Where(x => x != "" && x[0] != '#').Select(x => x.Split('|'));
     static readonly Lazy<Dictionary<string, Cap>> Caps = new(() => Lines("capitals.txt").ToDictionary(p => p[0], p => new Cap(Pt(p[1]), [.. p.Skip(2).Select(s => { var c = s.Trim('>', ']').Split(' '); return new Stroke(s.EndsWith('>'), s.EndsWith(']'), [.. c.Select(Pt)], [.. c.Select(x => x.EndsWith('!'))]); })])));
@@ -37,6 +48,7 @@ public static class Signature
     /// <summary>The finished ink as one filled shape, 100 units per initial, top left at 0,0.</summary>
     public static SKPath Write(string name, int look)
     {
+        if (IsArabic(name)) return Arabic(name, (look % Count + Count) % Count);
         var L = Looks[Math.Clamp(look, 0, Looks.Length - 1)]; var ink = new SKPath { FillType = SKPathFillType.Winding }; var words = Regex.Split(Plain(name ?? ""), @"[^\p{L}\p{N}]+").Where(w => w != "").ToArray(); if (words.Length == 0) return ink;
         if (words.Length > 3) words = [words[0], words[1][..1], words[^1]]; float x = 0, y = 0, pen = .042f * L.Pen, x0 = 0; SKPoint end = default; var sweeps = new List<(Stroke K, SKPoint[] P, float S)>(); var rnd = new Random(Stable(name) + look); (Stroke K, SKPoint[] P, string Pair) held = default;
         for (int i = 0; i < words.Length; i++)
@@ -60,8 +72,9 @@ public static class Signature
             if (!last) x += .04f;
         }
         Sweeps(ink, L, sweeps, x0, end.X, y, pen);
-        if (L.Climb != 0) ink.Transform(SKMatrix.CreateRotation(L.Climb)); ink.Transform(SKMatrix.CreateScale(100, -100)); var r = ink.TightBounds; ink.Transform(SKMatrix.CreateTranslation(-r.Left, -r.Top)); return ink;
+        if (L.Climb != 0) ink.Transform(SKMatrix.CreateRotation(L.Climb)); return Settle(ink);
     }
+    static SKPath Settle(SKPath ink) { ink.Transform(SKMatrix.CreateScale(100, -100)); var r = ink.TightBounds; ink.Transform(SKMatrix.CreateTranslation(-r.Left, -r.Top)); return ink; }
     /// <summary>How far left a stroke reaches at the height of the small letters.</summary>
     static float Band(SKPoint[] p, float y) { var c = Spline(p); return c.Where(q => q.Y - y is > -.04f and < .16f).Select(q => q.X).DefaultIfEmpty(9).Min(); }
 
@@ -82,6 +95,10 @@ public static class Signature
         else if (L.Sweep == "under") Free(1f, .14f, .45f, new(x0 + wide * .06f, y - .06f), new(x0 + wide * .28f, y - .26f), new(x0 + wide * .58f, y - .37f), new(e + .10f, y - .30f), new(e + .58f, y - .02f));
         else if (L.Sweep == "return") Free(1f, .10f, .45f, new(x0 + wide * .12f, y - .12f), new(x0 + wide * .34f, y - .33f), new(x0 + wide * .62f, y - .40f), new(e + .20f, y - .30f), new(e + .58f, y - .17f), new(e + .68f, y - .10f), new(e + .50f, y - .06f), new(e - .20f, y - .07f), new(x0 + wide * .40f, y - .10f));
         else if (L.Sweep == "embrace") Free(1f, .12f, .28f, new(x0 + wide * .60f, y - .36f), new(x0 + wide * .85f, y - .34f), new(e + .36f, y - .06f), new(e + .72f, y + .28f), new(e + .74f, y + .40f), new(e + .56f, y + .43f), new(e + .10f, y + .28f), new(x0 + wide * .48f, y - .16f), new(x0 + wide * .20f, y - .36f), new(x0 - .16f, y - .38f), new(x0 - .44f, y - .22f), new(x0 - .48f, y + .00f), new(x0 - .30f, y + .12f), new(x0 + .02f, y + .06f));
+        else if (L.Sweep == "mark")
+        {   // a quick line under the name that ends in two dots
+            float far = e + .30f, u = y - .20f; Pen(ink, [new(x0 - .30f, u - .13f), new(x0 + wide * .30f, u - .09f), new(far, u + .02f)], null, pen * 1.5f, .04f, .45f); foreach (float d in new[] { .10f, .20f }) ink.AddCircle(far + d, u + .035f, pen * .46f, SKPathDirection.Clockwise);
+        }
         else if (L.Sweep == "rule") Free(1.1f, .06f, .70f, new(x0 + wide * .32f, y - .17f), new(x0 + wide * .55f, y - .165f), new(e + .1f, y - .15f), new(e + .6f, y - .14f));
     }
 
@@ -105,10 +122,11 @@ public static class Signature
             "over" => [O(.06f, .05f), O(.10f, -.06f), O(.04f, -.21f), O(-.08f, -.26f), O(-.16f, -.21f), O(-.04f, -.12f), O(.22f, -.02f), O(.47f, .09f), O(.58f, .19f), O(.47f, .28f), O(.17f, .32f), O(-.16f, .28f), O(-.34f, .19f), O(-.22f, .15f), O(.08f, .15f), O(.42f, .165f), O(.76f, .155f)],
             "long" => [O(.05f, .02f), O(.13f, -.015f), O(.28f, -.015f), O(.52f, .02f), O(.82f, .05f)],
             "line" => [O(.05f, .025f), O(.14f, .00f), O(.40f, -.005f), O(.80f, -.02f), O(1.35f, -.05f)],
+            "halo" => [O(.08f, .03f), O(.24f, .00f), O(.60f, .10f), O(.92f, .36f), O(.92f, .68f), O(.62f, .82f), O(.24f, .70f), O(.12f, .50f), O(.30f, .42f)],
             "curl" => [O(.06f, .03f), O(.16f, .00f), O(.30f, -.01f), O(.46f, .03f), O(.62f, .14f)],
             _ => [O(.05f, .03f), O(.13f, .00f), O(.24f, .00f), O(.42f, .06f), O(.62f, .14f)]
         };
-        line.AddRange(tail); sharp.AddRange(tail.Select(_ => false)); Pen(ink, [.. line], [.. sharp], pen * .70f, .01f, last ? .34f : .18f, true, .055f, y, h); foreach (var (p, k, dot) in extra) Pen(ink, p, null, pen * k, dot ? .3f : .35f, dot ? .3f : .5f, true); return e;
+        line.AddRange(tail); sharp.AddRange(tail.Select(_ => false)); Pen(ink, [.. line], [.. sharp], pen * .70f * L.Bold, .01f, last ? .34f : .18f, true, .055f, y, h); foreach (var (p, k, dot) in extra) Pen(ink, p, null, pen * k * L.Bold * (dot && L.Bold > 1 ? .8f : 1), dot ? .3f : .35f, dot ? .3f : .5f, true); return e;
     }
 
     /// <summary>A pen stroke through the points: hair thin where the hand flies, swelling in the turns, tapered at both ends.</summary>

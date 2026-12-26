@@ -81,6 +81,26 @@ public static class DocxWriter
             if (f.Lines != null) { var into = pic.Descendants<TextBoxContent>().First(); foreach (var q in f.Lines) into.Append(Exactly(q)); } return new WRun(pic); }
         void Floating(Paragraph to) { foreach (var f in waiting) to.Append(Place(main, f)); waiting = []; }
         void Close() { if (sheet == null) return; if (lastPar == null) body.Append(lastPar = Tiny()); Floating(lastPar); (lastPar.ParagraphProperties ??= new()).Append(Section(sheet)); lastPar = null; }
+        // the words of a letterhead stand in one real table, a column for each block of text, over the coloured ground and the logo
+        WTable Letterhead(List<Float> fs)
+        {
+            if (fs.Sum(f => f.Lines.Count) < 2) return null; var cols = new List<List<Float>>(); foreach (var f in fs.OrderBy(f => f.X)) { var to = cols.LastOrDefault(); if (to != null && f.X < to.Max(q => q.X + q.W * .88)) to.Add(f); else cols.Add([f]); }
+            double top = Math.Max(.1, fs.Min(f => f.Y)), left = cols[0].Min(f => f.X); var X = cols.Select(c => c.Min(f => f.X)).ToList(); X.Add(cols[^1].Max(f => f.X + f.W)); var row = new TableRow(new TableRowProperties(new CantSplit()));
+            for (int c = 0; c < cols.Count; c++)
+            {
+                var cell = new TableCell(new TableCellProperties(new TableCellWidth { Width = Tw(X[c + 1] - X[c]), Type = TableWidthUnitValues.Dxa })); double at = top;
+                foreach (var f in cols[c].OrderBy(f => f.Y))
+                {
+                    double y = f.Y; bool first = true; foreach (var q in f.Lines)
+                    {   // the next words may begin inside the last line of the words above: then their line is made lower, never less than the letters need
+                        double size = q.Runs.Max(r => r.Size), high = q.LineHeight, foot = y + high; if (first && y < at) high = foot - at; if (high < size * .82) { if (foot - at < -size) return null; high = size * .82; }
+                        var p = Exactly(new Para { Exact = true, Runs = q.Runs, Text = q.Text, Tabs = q.Tabs, LineHeight = high, Before = first ? Math.Max(0, y - at) : 0, Indent = q.Indent + f.X - X[c] }); cell.Append(p); at = first ? Math.Max(at, y) + high : at + high; y = foot; first = false;
+                    }
+                }
+                row.Append(cell);
+            }
+            return new WTable(new TableProperties(new TablePositionProperties { LeftFromText = 0, RightFromText = 0, VerticalAnchor = VerticalAnchorValues.Page, HorizontalAnchor = HorizontalAnchorValues.Page, TablePositionX = (int)Math.Max(1, left * 20), TablePositionY = (int)Math.Max(1, top * 20) }, new TableWidth { Width = Tw(X[^1] - left), Type = TableWidthUnitValues.Dxa }, new TableLayout { Type = TableLayoutValues.Fixed }, new TableCellMarginDefault(new TableCellLeftMargin { Width = 0, Type = TableWidthValues.Dxa }, new TableCellRightMargin { Width = 0, Type = TableWidthValues.Dxa })), new TableGrid(cols.Select((_, c) => new GridColumn { Width = Tw(X[c + 1] - X[c]) })), row);
+        }
         SectionProperties Section(Sheet s)
         {
             var sp = new SectionProperties(); if (!s.Same)
@@ -90,7 +110,7 @@ public static class DocxWriter
                     var fs = s.Floats.Where(f => f.Band == side).OrderBy(f => f.Fill != null ? 0 : f.Lines != null ? 2 : 1).ToList(); string words = string.Join(" ", fs.Where(f => f.Lines != null).SelectMany(f => f.Lines).Select(q => string.Concat(q.Runs.Select(r => r.PageNumber ? "#" : r.Text)))); double tall = fs.Count == 0 ? 0 : fs.Max(f => f.Y + f.H) - fs.Min(f => f.Y); var like = made.FirstOrDefault(q => q.Side == side && (fs.Count == 0 ? q.Tall == 0 : q.Tall > 0 && Math.Abs(q.Tall - tall) < tall * .12 && Alike(q.Words, words))); string rid = like.Id;
                     if (rid == null)
                     {
-                        OpenXmlPart part = side == 1 ? main.AddNewPart<HeaderPart>() : main.AddNewPart<FooterPart>(); var par = Tiny(); foreach (var f in fs) par.Append(Place(part, f)); if (part is HeaderPart hp) { hp.Header = new Header(par); hp.Header.Save(); } else { var fp = (FooterPart)part; fp.Footer = new Footer(par); fp.Footer.Save(); } rid = main.GetIdOfPart(part); made.Add((side, tall, words, rid));
+                        OpenXmlPart part = side == 1 ? main.AddNewPart<HeaderPart>() : main.AddNewPart<FooterPart>(); var par = Tiny(); var laid = side == 1 ? Letterhead([.. fs.Where(f => f.Lines != null)]) : null; foreach (var f in fs) if (laid == null || f.Lines == null) par.Append(Place(part, f)); if (part is HeaderPart hp) { hp.Header = laid == null ? new Header(par) : new Header(par, laid, Tiny()); hp.Header.Save(); } else { var fp = (FooterPart)part; fp.Footer = new Footer(par); fp.Footer.Save(); } rid = main.GetIdOfPart(part); made.Add((side, tall, words, rid));
                     }
                     sp.Append(side == 1 ? new HeaderReference { Type = HeaderFooterValues.Default, Id = rid } : new FooterReference { Type = HeaderFooterValues.Default, Id = rid });
                 }

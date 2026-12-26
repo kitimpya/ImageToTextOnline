@@ -8,7 +8,7 @@ public static class Exact
 
     public static List<Block> Page(PageWords p)
     {
-        var o = new List<Block>(); var sheet = new Sheet { W = p.Width, H = p.Height, Left = 72, Right = 72, Top = 72, Bottom = 36, Floats = p.Floats, PageStart = p.PageStart }; foreach (var f in p.Floats.Where(f => f.Words != null)) Live(f, p); o.Add(sheet); if (p.Words.Count == 0) return o;
+        var o = new List<Block>(); var sheet = new Sheet { W = p.Width, H = p.Height, Left = 72, Right = 72, Top = 72, Bottom = 36, Floats = p.Floats, PageStart = p.PageStart }; foreach (var f in p.Floats.Where(f => f.Words != null)) Live(f, p); if (p.Ocr) Tidy(p); o.Add(sheet); if (p.Words.Count == 0) return o;
         if (!p.Ocr) foreach (var b in p.Words.ToList())
             {   // 1st, m2: small raised letters are separate words in a PDF
                 if (b.Text.Length > 4) continue; var a = p.Words.FirstOrDefault(a => a != b && b.Size < a.Size * .95 && b.X - a.R < a.Size * .14 && b.X > a.R - a.Size * .1 && b.Base < a.Base - a.Size * .16 && b.Base > a.Base - a.Size * .7 && a.Raise == 0); if (a != null) { a.Raise = a.Text.Length; a.Text += b.Text; a.R = b.R; p.Words.Remove(b); }
@@ -176,6 +176,21 @@ public static class Exact
             }
         }
         return pages;
+    }
+    /// <summary>A scanner often cuts a letterhead off at the edge of the glass. The coloured ground gets its margins back, and slivers of what was cut away are left out.</summary>
+    static void Tidy(PageWords p)
+    {
+        var head = p.Floats.Where(f => f.Band == 1).ToList(); var ground = head.FirstOrDefault(f => f.Fill != null); if (ground == null) return; bool cut0 = head.Any(f => f != ground && f.Y <= 3 && f.H > 4); foreach (var f in head.Where(f => f.Layers != null && f.Y <= 1.5 && f.H < ground.H * .12).ToList()) { p.Floats.Remove(f); head.Remove(f); }
+        foreach (var f in head.Where(f => f.Layers != null)) foreach (var l in f.Layers) l.Rings.RemoveAll(r => { int a = r.Min(q => q.Y), h = r.Max(q => q.Y) - a, w = r.Max(q => q.X) - r.Min(q => q.X); return f.Y <= 1.5 && a <= f.Tall * .02 && h < f.Tall * .14 || Math.Max(w, h) < f.Tall * .05; });
+        p.Floats.RemoveAll(f => f.Band == 1 && f.Layers != null && f.Layers.All(l => l.Rings.Count == 0)); head.RemoveAll(f => !p.Floats.Contains(f));
+        // a slogan in slanted small letters under a name is set in a face with serifs
+        foreach (var r in head.Where(f => f.Lines?.Count == 1 && !f.Lines[0].Text.Any(c => char.IsUpper(c) || char.IsDigit(c)) && f.Lines[0].Text.Contains(' ')).SelectMany(f => f.Lines[0].Runs).Where(r => r.Italic && r.Font is "Arial" or "Calibri" && r.Size > 13)) { r.Font = "Georgia"; r.Size = Math.Round(r.Size * 1.88) / 2; }
+        // "Phone: 123": the label is bold as a whole, and lines without a label are plain
+        foreach (var f in head.Where(f => f.Lines?.Count > 0)) { int labels = f.Lines.Count(q => q.Runs[0].Bold && q.Text.IndexOf(':') is > 0 and < 26 && !q.Runs[^1].Bold); if (labels < 3) continue; foreach (var q in f.Lines) { int cut = q.Text.IndexOf(':'); var r = q.Runs[0]; if (cut is < 1 or > 25 || !char.IsLetter(q.Text[0])) continue; TextRun Like(string t, bool b) => new() { Text = t, Bold = b, Italic = r.Italic, Color = r.Color, Font = r.Font, Size = r.Size }; q.Runs = [Like(q.Text[..(cut + 1)], true), Like(q.Text[(cut + 1)..], false)]; } var block = f; foreach (var o in head.Where(o => o != f && o.Lines?.Count == 1 && Math.Abs(o.X - f.X) < 6 && Math.Abs(o.Y + o.H - f.Y) < 12)) foreach (var r in o.Lines[0].Runs) { r.Bold = false; r.Size = f.Lines[0].Runs[0].Size; } }
+        double body = p.Words.Count == 0 ? p.Height : p.Words.Min(w => w.Y), foot = head.Max(f => f.Y + f.H), left = ground.X; if (!cut0 || ground.Y > 1.5 || body - foot < 20) return; double down = Math.Min(15, body - foot - 6); foreach (var f in head) f.Y += down;
+        double first = head.Where(f => f.Lines?.Count > 0).Select(f => f.Y + f.Lines[0].LineHeight * .8 - f.Lines[0].Runs.Max(r => r.Size) * .72).DefaultIfEmpty(ground.Y).Min(); if (first < ground.Y + 5) { double more = Math.Min(ground.Y - 4, ground.Y + 5 - first); if (more > 0) { ground.Y -= more; ground.H += more; } }
+        double end0 = Math.Min(body - 3, head.Where(f => f != ground).Max(f => f.Y + f.H - (f.Lines != null ? 3 : 0)) + 2); if (end0 > ground.Y + ground.H && end0 < ground.Y + ground.H + 14) ground.H = end0 - ground.Y;
+        if (left > 10 && ground.X + ground.W > p.Width - 2) { double end = Math.Max(p.Width - left, head.Where(f => f != ground).Max(f => f.X + (f.Lines != null ? (f.W - 8) / 1.12 : f.W)) + 4); ground.W = Math.Min(p.Width, end) - ground.X; }
     }
     /// <summary>The live text of a letterhead, line by line.</summary>
     static void Live(Float f, PageWords p)
