@@ -56,13 +56,20 @@ public static class Ocr
 
     public static PageWords Read(string file, ConvertJob job, bool table = false) { using var im = Img.Load(file); return Read(im, job, table); }
 
+    /// <summary>Reads a photo or scan of a page. A picture shaped like paper becomes a page of that size.</summary>
+    public static PageWords ReadPage(string file, ConvertJob job)
+    {
+        using var im = Img.Load(file); im.BackgroundColor = MagickColors.White; im.Alpha(AlphaAction.Remove); im.ColorSpace = ColorSpace.sRGB; int turn = Turns(im); if (turn > 0) { im.Rotate(360 - 90 * turn); im.ResetPage(); }
+        double r = (double)im.Height / im.Width, w = r < 1 ? r < .73 && r > .65 ? 842 : r <= .81 && r >= .73 ? 792 : 595 : r is >= 1.24 and < 1.35 ? 612 : 595; if (r * w > 1500) w = 1500 / r; return Read(im, job, false, w / im.Width, true, true);
+    }
+
     /// <summary>Text on a screen is upright but small, so it is made larger and only turned when it cannot be read as it is.</summary>
     public static PageWords ReadScreen(IMagickImage<byte> im, ConvertJob job)
     {
         im.BackgroundColor = MagickColors.White; im.Alpha(AlphaAction.Remove); using (var px = im.GetPixels()) im.BorderColor = px.GetPixel(0, 0).ToColor(); im.Border(12); im.ResetPage(); double k = Math.Clamp(2400.0 / Math.Max(im.Width, im.Height), 1, 2); if (k > 1) im.Resize(new Percentage(k * 100)); return Read(im, job, false, 1 / k, true);
     }
 
-    public static PageWords Read(IMagickImage<byte> im, ConvertJob job, bool table = false, double scale = 1, bool upright = false)
+    public static PageWords Read(IMagickImage<byte> im, ConvertJob job, bool table = false, double scale = 1, bool upright = false, bool layout = false)
     {
         Interlocked.Increment(ref active);
         try
@@ -70,17 +77,18 @@ public static class Ocr
             job.Report(0.1, "Preparing the picture…"); im.BackgroundColor = MagickColors.White; im.Alpha(AlphaAction.Remove); im.ColorSpace = ColorSpace.sRGB; im.Depth = 8; double k = scale;
             if (Math.Max(im.Width, im.Height) > 3200) { double d = 3200.0 / Math.Max(im.Width, im.Height); im.Resize(new Percentage(d * 100)); k /= d; }
             var code = job.OcrLanguages is "ar" or "ru" or "hi" ? job.OcrLanguages : "fast"; int turn = upright ? 0 : Turns(im); if (turn > 0) { im.Rotate(360 - 90 * turn); im.ResetPage(); }
-            var res = Run(code); double q = Quality(res);
+            if (layout || table) Scan.Straighten(im); var res = Run(code); double q = Quality(res);
             if (turn > 0 && q < .8) { im.Rotate(90 * turn); im.ResetPage(); var r0 = Run(code); if (Quality(r0) >= q) (res, q) = (r0, Quality(r0)); else { im.Rotate(360 - 90 * turn); im.ResetPage(); } }
             if (upright && q < .8 && (turn = Turns(im)) > 0) { im.Rotate(360 - 90 * turn); im.ResetPage(); var r0 = Run(code); if (Quality(r0) > q) (res, q) = (r0, Quality(r0)); else { im.Rotate(90 * turn); im.ResetPage(); } }
             if (code == "fast" && Sharp && q < .93 && res.Count > 0) { job.Report(0.55, "Taking a closer look…"); var r1 = Run("best"); if (Quality(r1) > q) res = r1; }
-            job.Report(0.9, "Arranging the text…"); return Words(res, im, k, table);
+            job.Report(0.9, "Arranging the text…"); if (layout) { var pg = Words(res, im, 1, false); pg.Points = k; pg = Scan.Page(im, pg, k, part => Words(Run(code, part), part, 1, false)); if (pg.Words.Count > 0) pg.Rules = Rules(im, k, pg.Words.Select(w => w.B - w.Y).OrderBy(x => x).ElementAt(pg.Words.Count / 2) / k); return pg; }
+            return Words(res, im, k, table);
         }
         finally { Interlocked.Decrement(ref active); lock (Gate) used = DateTime.UtcNow; }
 
-        List<TextBlock> Run(string code)
+        List<TextBlock> Run(string code, IMagickImage<byte> of = null)
         {
-            var e = Engine(code); job.Report(0.25, "Reading the text…"); using var b = Bitmap(im);
+            var e = Engine(code); job.Report(0.25, "Reading the text…"); using var b = Bitmap(of ?? im);
             var r = e.DetectAsync(b, RapidOcrOptions.PPOCRv6 with { LimitSideLen = 448, MaxSideLen = 1600, ReturnWordBox = true, DoAngle = false }, new Step(p => job.Progress?.Report((.3 + .5 * p.Item1 / Math.Max(1, p.Item2), "Reading the text…"))), job.Cancel).GetAwaiter().GetResult(); return [.. r.TextBlocks.Where(t => !string.IsNullOrWhiteSpace(t.Text))];
         }
     }
@@ -93,13 +101,13 @@ public static class Ocr
     {
         // straighten a tilted picture by turning the positions, not the pixels
         var tilt = res.Select(t => (A: Math.Atan2(t.BoxPoints[1].Y - t.BoxPoints[0].Y, t.BoxPoints[1].X - t.BoxPoints[0].X), L: Len(t.BoxPoints[0], t.BoxPoints[1]))).Where(x => Math.Abs(x.A) < .6).OrderBy(x => x.A).ToList(); double half = tilt.Sum(x => x.L) / 2, sum = 0, ang = 0; foreach (var x in tilt) { sum += x.L; if (sum >= half) { ang = x.A; break; } }
-        if (Math.Abs(ang) < .003) ang = 0; double cx = im.Width / 2.0, cy = im.Height / 2.0, co = Math.Cos(-ang), si = Math.Sin(-ang); var pg = new PageWords { Ocr = true, Width = im.Width * k, Height = im.Height * k };
+        if (Math.Abs(ang) < .003) ang = 0; double cx = im.Width / 2.0, cy = im.Height / 2.0, co = Math.Cos(-ang), si = Math.Sin(-ang); var pg = new PageWords { Ocr = true, Width = im.Width * k, Height = im.Height * k, Angle = ang };
         foreach (var t in res)
         {
             double line = Len(t.BoxPoints[0], t.BoxPoints[3]); var parts = Joined(t.Text) || t.WordResults is not { Length: > 0 } ? [(t.Text, t.BoxPoints, t.CharScores is { Length: > 0 } cs ? cs.Average() : .9f)] : t.WordResults.Select(w => (w.Text, w.BoxPoints, w.Score)).ToList();
             foreach (var (text, b, score) in parts)
             {
-                if (string.IsNullOrWhiteSpace(text)) continue; var show = RightToLeft(text.Trim()); double x = b.Average(p => p.X) - cx, y = b.Average(p => p.Y) - cy, w = Len(b[0], b[1]) / 2, h = line * .4; (x, y) = (cx + x * co - y * si, cy + x * si + y * co);
+                if (string.IsNullOrWhiteSpace(text)) continue; var show = Scan.Neat(RightToLeft(text.Trim())); double x = b.Average(p => p.X) - cx, y = b.Average(p => p.Y) - cy, w = Len(b[0], b[1]) / 2, h = line * .4; (x, y) = (cx + x * co - y * si, cy + x * si + y * co);
                 pg.Words.Add(new Word { Text = show, X = (x - w) * k, R = (x + w) * k, Y = (y - h) * k, B = (y + h) * k, Size = line * .74 * k, Conf = score * 100 });
             }
         }
@@ -137,7 +145,7 @@ public static class Ocr
 
 public static class PdfRead
 {
-    public static List<PageWords> Read(string file, ConvertJob job, bool images = false, bool table = false)
+    public static List<PageWords> Read(string file, ConvertJob job, bool images = false, bool table = false, bool layout = false)
     {
         var pages = new List<PageWords>(); byte[] bytes = null;
         using var doc = Open(file, job); int n = doc.NumberOfPages;
@@ -150,32 +158,50 @@ public static class PdfRead
                 if (string.IsNullOrWhiteSpace(w.Text)) continue;
                 var b = w.BoundingBox; var l = w.Letters[0]; double size = l.PointSize > 1 ? l.PointSize : Math.Max(4, b.Height);
                 double x0 = Math.Min(b.Left, b.Right), x1 = Math.Max(b.Left, b.Right), bottom = p.Height - w.Letters.Min(q => q.StartBaseLine.Y);
-                pw.Words.Add(new Word { Text = w.Text, X = x0, R = x1, Y = bottom - size * 0.75, B = bottom + size * 0.2, Size = size, Bold = Has(l.FontName, "bold", "black", "heavy", "semibold"), Italic = Has(l.FontName, "italic", "oblique"), Font = Family(l.FontName), Color = Hex(l.Color) });
+                pw.Words.Add(new Word { Text = w.Text, X = x0, R = x1, Y = bottom - size * 0.75, B = bottom + size * 0.2, Size = size, Base = bottom, Bold = Has(l.FontName, "bold", "black", "heavy", "semibold"), Italic = Has(l.FontName, "italic", "oblique"), Font = Family(l.FontName), Color = Hex(l.Color) });
             }
-            pw.Rules = Rules(p); if (pw.Words.Sum(w => w.Text.Length) < 12 && p.GetImages().Any())
+            pw.Rules = Rules(p); if (layout) pw.Shade = Fills(p);
+            // a scan with an invisible text layer looks best when the picture itself is read
+            bool hidden = layout && p.Letters.Count > 0 && p.Letters.Count(l => l.RenderingMode == UglyToad.PdfPig.Core.TextRenderingMode.Neither) > p.Letters.Count * .8 && p.GetImages().Any(); if ((hidden || pw.Words.Sum(w => w.Text.Length) < 12) && p.GetImages().Any())
             {
                 bytes ??= File.ReadAllBytes(file); SKBitmap scan; lock (Tools.PdfGate) scan = PDFtoImage.Conversion.ToImage(bytes, i - 1, job.Password, new(Dpi: 220)); using var bmp = scan;
                 using var im = Img.From(bmp); var sub = new ConvertJob { OcrLanguages = job.OcrLanguages, Cancel = job.Cancel };
-                pw = Ocr.Read(im, sub, table, 72.0 / 220);
+                pw = Ocr.Read(im, sub, table, 72.0 / 220, false, layout);
             }
             else if (images)
                 foreach (var im in p.GetImages())
                 {
                     if (im.BoundingBox.Width < 24 || im.BoundingBox.Height < 24) continue;
                     byte[] d = null; if (im.TryGetPng(out var png)) d = png; else { var raw = im.RawBytes.ToArray(); if (raw.Length > 3 && raw[0] == 0xFF && raw[1] == 0xD8) d = raw; }
-                    if (d != null) pw.Images.Add((d, p.Height - im.BoundingBox.Top, im.BoundingBox.Width, im.BoundingBox.Height));
+                    if (d != null) pw.Images.Add((d, p.Height - im.BoundingBox.Top, im.BoundingBox.Width, im.BoundingBox.Height)); if (d != null && layout) pw.Floats.Add(new Float { Data = d, X = im.BoundingBox.Left, Y = p.Height - im.BoundingBox.Top, W = im.BoundingBox.Width, H = im.BoundingBox.Height, Alt = "Picture" });
                 }
+            if (layout && !pw.Ocr && pw.Words.Count > 0 && p.Paths.Any(q => !q.IsClipping))
+            {
+                try { bytes ??= File.ReadAllBytes(file); SKBitmap shot; lock (Tools.PdfGate) shot = PDFtoImage.Conversion.ToImage(bytes, i - 1, job.Password, new(Dpi: 150)); using var b2 = shot; using var im2 = Img.From(b2); Scan.Art(im2, pw, 72.0 / 150); } catch (Exception e) { Log.Write(e); }
+            }
             pages.Add(pw);
         }
         return pages;
     }
+    /// <summary>The whole document as it looks: page sizes, letterheads, typefaces, spacing and tables.</summary>
+    public static List<Block> Exact(string file, ConvertJob job, ConvertResult r)
+    {
+        var pages = Read(file, job, true, false, true); if (pages.Any(p => p.Ocr)) Tools.Note(r, "Some pages are scans, so the text was read from the picture. Please check names and numbers."); if (pages.Any(p => p.Floats.Count > 0)) Tools.Note(r, "Letterheads, signatures and stamps were kept as pictures."); if (pages.All(p => p.Words.Count == 0 && p.Images.Count == 0)) throw new FriendlyException("No text was found in this PDF."); return [.. pages.SelectMany(Panda.Core.Exact.Page)];
+    }
     static bool Has(string n, params string[] k) => n != null && k.Any(x => n.Contains(x, StringComparison.OrdinalIgnoreCase));
+    static readonly (string, string)[] Known = [("liberationserif", "Times New Roman"), ("tinos", "Times New Roman"), ("nimbusrom", "Times New Roman"), ("liberationsansnarrow", "Arial Narrow"), ("arialnarrow", "Arial Narrow"), ("liberationsans", "Arial"), ("arimo", "Arial"), ("nimbussan", "Arial"), ("liberationmono", "Courier New"), ("nimbusmon", "Courier New"), ("cousine", "Courier New"), ("carlito", "Calibri"), ("caladea", "Cambria"), ("gelasio", "Georgia"), ("dejavusans", "Verdana"), ("timesnewroman", "Times New Roman"), ("bookmanoldstyle", "Bookman Old Style"), ("segoeui", "Segoe UI"), ("comicsans", "Comic Sans MS"), ("trebuchet", "Trebuchet MS")];
     static string Family(string n)
     {
-        if (n == null) return null; n = n.Contains('+') ? n[(n.IndexOf('+') + 1)..] : n; n = System.Text.RegularExpressions.Regex.Replace(n.Split(',', '-')[0], "(PSMT|PS|MT)$", "");
+        if (n == null) return null; n = n.Contains('+') ? n[(n.IndexOf('+') + 1)..] : n; var flat = n.Replace("-", "").Replace(" ", "").ToLowerInvariant(); foreach (var (key, name) in Known) if (flat.StartsWith(key)) return name; n = System.Text.RegularExpressions.Regex.Replace(n.Split(',', '-')[0], "(PSMT|PS|MT)$", "");
         n = System.Text.RegularExpressions.Regex.Replace(n, "(Bold|Italic|Regular|Oblique)+$", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase); return n switch { "Helvetica" => "Arial", "Times" or "TimesNewRoman" => "Times New Roman", "Courier" or "CourierNew" => "Courier New", "" => null, _ => System.Text.RegularExpressions.Regex.Replace(n, "(?<=[a-z])(?=[A-Z])", " ") };
     }
     static string Hex(UglyToad.PdfPig.Graphics.Colors.IColor c) { try { if (c == null) return null; var (r, g, b) = c.ToRGBValues(); string h = $"{(int)Math.Round(r * 255):X2}{(int)Math.Round(g * 255):X2}{(int)Math.Round(b * 255):X2}"; return h is "000000" or "FFFFFF" ? null : h; } catch { return null; } }
+    /// <summary>Coloured boxes behind the text.</summary>
+    static Func<double, double, double, double, string> Fills(UglyToad.PdfPig.Content.Page p)
+    {
+        var f = new List<(double X0, double Y0, double X1, double Y1, string C)>(); try { foreach (var path in p.Paths) if (!path.IsClipping && path.IsFilled && f.Count < 5000 && path.GetBoundingRectangle() is { } b && b.Height > 5 && b.Width > 8 && (Hex(path.FillColor) ?? (path.FillColor?.ToRGBValues() is (0, 0, 0) ? "000000" : "FFFFFF")) is var c) f.Add((b.Left, p.Height - b.Top, b.Right, p.Height - b.Bottom, c)); } catch (Exception e) { Log.Write(e); }
+        return (x0, y0, x1, y1) => { double x = (x0 + x1) / 2, y = (y0 + y1) / 2; int i = f.FindLastIndex(b => x > b.X0 && x < b.X1 && y > b.Y0 && y < b.Y1 && (b.X1 - b.X0) * (b.Y1 - b.Y0) < p.Width * p.Height * .8); return i < 0 || f[i].C == "FFFFFF" ? null : f[i].C; };
+    }
     /// <summary>Drawn lines and box edges, which show where table cells are.</summary>
     static List<Rule> Rules(UglyToad.PdfPig.Content.Page p)
     {

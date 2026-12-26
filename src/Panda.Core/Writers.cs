@@ -18,19 +18,24 @@ public static class DocxWriter
 {
     public static void Write(string path, IEnumerable<Block> blocks)
     {
+        blocks = [.. blocks]; bool exact = blocks.Any(b => b is Sheet); var usual = blocks.OfType<Para>().SelectMany(p => p.Runs).Where(r => r.Font != null).GroupBy(r => (r.Font, r.Size)).OrderByDescending(g => g.Sum(r => r.Text.Length)).Select(g => g.Key).FirstOrDefault(); string font = exact && usual.Font != null ? usual.Font : "Calibri"; Sheet sheet = null; List<Float> waiting = []; Paragraph lastPar = null;
         using var d = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document);
         var main = d.AddMainDocumentPart(); var body = new Body(); main.Document = new Document(body);
-        var st = main.AddNewPart<StyleDefinitionsPart>(); var styles = new Styles(new DocDefaults(new RunPropertiesDefault(new RunPropertiesBaseStyle(new RunFonts { Ascii = "Calibri", HighAnsi = "Calibri", ComplexScript = "Arial" }, new FontSize { Val = "22" })), new ParagraphPropertiesDefault(new ParagraphPropertiesBaseStyle(new SpacingBetweenLines { After = "140", Line = "264", LineRule = LineSpacingRuleValues.Auto }))));
+        var st = main.AddNewPart<StyleDefinitionsPart>(); var styles = new Styles(new DocDefaults(new RunPropertiesDefault(new RunPropertiesBaseStyle(new RunFonts { Ascii = font, HighAnsi = font, ComplexScript = "Arial" }, new FontSize { Val = exact && usual.Size > 0 ? ((int)(usual.Size * 2)).ToString() : "22" })), new ParagraphPropertiesDefault(new ParagraphPropertiesBaseStyle(exact ? new SpacingBetweenLines { After = "0", Line = "240", LineRule = LineSpacingRuleValues.Auto } : new SpacingBetweenLines { After = "140", Line = "264", LineRule = LineSpacingRuleValues.Auto }))));
         styles.Append(new Style(new StyleName { Val = "Normal" }) { Type = StyleValues.Paragraph, StyleId = "Normal", Default = true });
         for (int i = 1; i <= 3; i++)
             styles.Append(new Style(new StyleName { Val = "heading " + i }, new BasedOn { Val = "Normal" }, new NextParagraphStyle { Val = "Normal" }, new StyleParagraphProperties(new KeepNext(), new SpacingBetweenLines { Before = "240", After = "80" }, new OutlineLevel { Val = i - 1 }), new StyleRunProperties(new Bold(), new FontSize { Val = (40 - i * 5).ToString() })) { Type = StyleValues.Paragraph, StyleId = "Heading" + i });
-        st.Styles = styles; uint id = 1; bool brk = false;
+        st.Styles = styles; uint id = 1; bool brk = false, turn = false;
         foreach (var b in blocks)
         {
             if (b is PageBreak) { brk = true; continue; }
             if (brk) { body.Append(new Paragraph(new WRun(new Break { Type = BreakValues.Page }))); brk = false; }
             switch (b)
             {
+                case Sheet s: Close(); sheet = s; if (!s.Same) waiting = [.. s.Floats.Where(f => f.Band == 0)]; break;
+                case ColumnBreak: turn = true; break;
+                case Para { Exact: true } p: body.Append(lastPar = Exactly(p)); if (turn) { lastPar.InsertAfter(new WRun(new Break { Type = BreakValues.Column }), lastPar.ParagraphProperties); turn = false; } foreach (var f in p.Floats) lastPar.Append(new WRun(new Drawing(Anchor(main, f, id++)))); Floating(lastPar); break;
+                case Table { Exact: true } t: Gap(t.Before); body.Append(Grid(t)); lastPar = null; break;
                 case Para p:
                     var pp = new ParagraphProperties(); if (p.Heading > 0) pp.ParagraphStyleId = new ParagraphStyleId { Val = "Heading" + p.Heading };
                     if (p.Before > 0 && p.Heading == 0) pp.SpacingBetweenLines = new SpacingBetweenLines { Before = ((int)(p.Before * 20)).ToString(), After = "60" }; if (p.Indent > 0) pp.Indentation = new Indentation { Left = ((int)(p.Indent * 20)).ToString() }; if (p.Align != Align.Left) pp.Justification = new Justification { Val = p.Align == Align.Center ? JustificationValues.Center : JustificationValues.Right };
@@ -62,8 +67,62 @@ public static class DocxWriter
                 case Picture pic: Add(main, body, pic, id++); break;
             }
         }
+        if (exact) { if (lastPar == null) body.Append(lastPar = Tiny()); Floating(lastPar); body.Append(Section(sheet)); main.Document.Save(); return; }
         body.Append(new SectionProperties(new PageSize { Width = 11906, Height = 16838 }, new PageMargin { Top = 1134, Bottom = 1134, Left = 1134, Right = 1134, Header = 600, Footer = 600, Gutter = 0 }));
         main.Document.Save();
+
+        // ---------- pages that keep their look ----------
+        static string Tw(double pt) => ((int)Math.Round(pt * 20)).ToString();
+        Paragraph Tiny(double h = 1) => new(new ParagraphProperties(new SpacingBetweenLines { Before = "0", After = "0", Line = Tw(Math.Max(1, h)), LineRule = LineSpacingRuleValues.Exact }));
+        void Gap(double h) { if (lastPar?.ParagraphProperties is { } q) { if (h > .5) (q.SpacingBetweenLines ??= new()).After = Tw(h); } else if (h > .5 || body.LastChild is WTable) body.Append(Tiny(h)); }
+        void Floating(Paragraph to) { foreach (var f in waiting) to.Append(new WRun(new Drawing(Anchor(main, f, id++)))); waiting = []; }
+        void Close() { if (sheet == null) return; if (lastPar == null) body.Append(lastPar = Tiny()); Floating(lastPar); (lastPar.ParagraphProperties ??= new()).Append(Section(sheet)); lastPar = null; }
+        SectionProperties Section(Sheet s)
+        {
+            var sp = new SectionProperties(); if (!s.Same)
+            {   // letterheads go into the real header of the page, so typing never moves them
+                var hp = main.AddNewPart<HeaderPart>(); var par = Tiny(); hp.Header = new Header(par); foreach (var f in s.Floats.Where(f => f.Band > 0)) par.Append(new WRun(new Drawing(Anchor(hp, f, id++)))); hp.Header.Save(); sp.Append(new HeaderReference { Type = HeaderFooterValues.Default, Id = main.GetIdOfPart(hp) });
+            }
+            sp.Append(new SectionType { Val = s.Same ? SectionMarkValues.Continuous : SectionMarkValues.NextPage }, new PageSize { Width = (uint)Math.Clamp(s.W * 20, 1440, 31680), Height = (uint)Math.Clamp(s.H * 20, 1440, 31680), Orient = s.W > s.H ? PageOrientationValues.Landscape : PageOrientationValues.Portrait }, new PageMargin { Top = (int)(s.Top * 20), Bottom = (int)(s.Bottom * 20), Left = (uint)(s.Left * 20), Right = (uint)(s.Right * 20), Header = 0, Footer = 0, Gutter = 0 });
+            if (s.Columns > 1) sp.Append(new Columns { ColumnCount = (short)s.Columns, Space = Tw(s.Gap), EqualWidth = true }); return sp;
+        }
+        Paragraph Exactly(Para p)
+        {
+            var pp = new ParagraphProperties(); if (p.Tabs.Count > 0 || p.Hang > 0) pp.Append(new Tabs(p.Tabs.Append(p.Hang > 0 ? p.Indent : -1).Where(x => x > 0).Distinct().OrderBy(x => x).Select(x => new TabStop { Val = TabStopValues.Left, Position = (int)(x * 20) })));
+            if (p.Rule != null) pp.PrependChild(new ParagraphBorders(new BottomBorder { Val = BorderValues.Single, Size = 10, Space = (uint)Math.Round(p.RuleGap), Color = p.Rule })); pp.Append(new SpacingBetweenLines { Before = Tw(p.Before), After = Tw(p.After), Line = Tw(p.LineHeight), LineRule = LineSpacingRuleValues.Exact }); if (p.Indent > .5 || p.Hang != 0 || p.RightIndent != 0) { var ind = new Indentation { Left = Tw(p.Indent) }; if (p.Hang > 0) ind.Hanging = Tw(p.Hang); else if (p.Hang < 0) ind.FirstLine = Tw(-p.Hang); if (p.RightIndent != 0) ind.Right = Tw(p.RightIndent); pp.Append(ind); }
+            if (p.Justify || p.Align != Align.Left) pp.Append(new Justification { Val = p.Justify ? JustificationValues.Both : p.Align == Align.Center ? JustificationValues.Center : JustificationValues.Right }); if (p.Heading > 0) pp.Append(new OutlineLevel { Val = p.Heading - 1 });
+            var par = new Paragraph(pp); foreach (var q in p.Runs)
+            {
+                var rp = new RunProperties(); if (q.Font != null && q.Font != font) rp.Append(new RunFonts { Ascii = q.Font, HighAnsi = q.Font, ComplexScript = q.Font }); if (q.Bold) rp.Append(new Bold()); if (q.Italic) rp.Append(new Italic()); if (q.Caps) rp.Append(new SmallCaps()); if (q.Color != null) rp.Append(new Color { Val = q.Color }); if ((int)Math.Round(q.Spread * 20) is not 0 and var sp) rp.Append(new Spacing { Val = sp }); if (q.Size > 0 && Math.Abs(q.Size - usual.Size) > .1) rp.Append(new FontSize { Val = ((int)Math.Clamp(q.Size * 2, 4, 400)).ToString() }); if (q.Underline) rp.Append(new Underline { Val = UnderlineValues.Single }); if (q.Super) rp.Append(new VerticalTextAlignment { Val = VerticalPositionValues.Superscript });
+                var run = new WRun(); if (rp.HasChildren) run.RunProperties = rp; var bits = Clean(q.Text).Split('\t'); for (int i = 0; i < bits.Length; i++) { if (i > 0) run.Append(new TabChar()); if (bits[i] != "") run.Append(new Text(bits[i]) { Space = SpaceProcessingModeValues.Preserve }); } par.Append(run);
+            }
+            return par;
+        }
+        static ParagraphProperties Inside(Cell c) { var pp = new ParagraphProperties(new SpacingBetweenLines { Before = "0", After = "0" }); if (c.Before > 0 || c.After > 0) pp.Append(new Indentation { Left = Tw(c.Before), Right = Tw(c.After) }); if (c.Align != Align.Left) pp.Append(new Justification { Val = c.Align == Align.Center ? JustificationValues.Center : JustificationValues.Right }); if (c.Text == "") pp.Append(new ParagraphMarkRunProperties(new FontSize { Val = "8" })); return pp; }
+        WTable Grid(Table t)
+        {
+            int cols = t.Rows.Max(r => r.Length); double pad = t.Ruled ? 4 : 0; int Wd(int c) => c < t.Widths.Length ? Math.Max(120, (int)(t.Widths[c] * 20)) : 1000; T Bd<T>() where T : BorderType, new() => new() { Val = t.Ruled ? BorderValues.Single : BorderValues.None, Size = 4, Color = t.Ruled ? "444444" : "auto" };
+            var wt = new WTable(new TableProperties(new TableWidth { Width = Enumerable.Range(0, cols).Sum(Wd).ToString(), Type = TableWidthUnitValues.Dxa }, new TableIndentation { Width = (int)((t.X) * 20), Type = TableWidthUnitValues.Dxa }, new TableBorders(Bd<TopBorder>(), Bd<LeftBorder>(), Bd<BottomBorder>(), Bd<RightBorder>(), Bd<InsideHorizontalBorder>(), Bd<InsideVerticalBorder>()), new TableLayout { Type = TableLayoutValues.Fixed }, new TableCellMarginDefault(new TableCellLeftMargin { Width = (short)(pad * 20), Type = TableWidthValues.Dxa }, new TableCellRightMargin { Width = (short)(pad * 20), Type = TableWidthValues.Dxa })), new TableGrid(Enumerable.Range(0, cols).Select(c => new GridColumn { Width = Wd(c).ToString() }))); var down = new Dictionary<int, (int Left, int Span)>();
+            bool same = t.Heights != null && t.Heights.Length == t.Rows.Count; for (int ri = 0; ri < t.Rows.Count; ri++)
+            {
+                var r = t.Rows[ri]; var trp = new TableRowProperties(new CantSplit()); if (same) trp.Append(new TableRowHeight { Val = (uint)Math.Max(20, t.Heights[ri] * 20), HeightType = HeightRuleValues.AtLeast }); var tr = new TableRow(trp);
+                for (int c = 0; c < cols;)
+                {
+                    var cell = c < r.Length ? r[c] : new Cell(); var tp = new TableCellProperties(); int span = Math.Max(1, cell.ColSpan); bool go = down.TryGetValue(c, out var d2); if (go) { span = d2.Span; if (d2.Left <= 1) down.Remove(c); else down[c] = (d2.Left - 1, span); } tp.Append(new TableCellWidth { Width = Enumerable.Range(c, Math.Min(span, cols - c)).Sum(Wd).ToString(), Type = TableWidthUnitValues.Dxa }); if (span > 1) tp.Append(new GridSpan { Val = span });
+                    if (go) tp.Append(new VerticalMerge()); else if (cell.RowSpan > 1) { tp.Append(new VerticalMerge { Val = MergedCellValues.Restart }); down[c] = (cell.RowSpan - 1, span); } if (cell.Fill != null) tp.Append(new Shading { Val = ShadingPatternValues.Clear, Color = "auto", Fill = cell.Fill }); if (t.Ruled) tp.Append(new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Center });
+                    var rp = new RunProperties(); if (cell.Font != null && cell.Font != font) rp.Append(new RunFonts { Ascii = cell.Font, HighAnsi = cell.Font, ComplexScript = cell.Font }); if (cell.Bold) rp.Append(new Bold()); if (cell.Italic) rp.Append(new Italic()); if (cell.Color != null) rp.Append(new Color { Val = cell.Color }); if (cell.Size > 0) rp.Append(new FontSize { Val = ((int)Math.Clamp(cell.Size * 2, 8, 200)).ToString() }); var wr = new WRun(); if (rp.HasChildren) wr.RunProperties = rp; wr.Append(new Text(go ? "" : Clean(cell.Text)) { Space = SpaceProcessingModeValues.Preserve }); tr.Append(new TableCell(tp, new Paragraph(Inside(cell), wr))); c += span;
+                }
+                wt.Append(tr);
+            }
+            return wt;
+        }
+    }
+    static DW.Anchor Anchor(OpenXmlPart to, Float f, uint id)
+    {
+        bool jpg = f.Data[0] == 0xFF; var kind = jpg ? ImagePartType.Jpeg : ImagePartType.Png; var part = to is HeaderPart h ? h.AddImagePart(kind) : ((MainDocumentPart)to).AddImagePart(kind); part.FeedData(new MemoryStream(f.Data)); long cx = Math.Max(1, (long)(f.W * 12700)), cy = Math.Max(1, (long)(f.H * 12700));
+        return new DW.Anchor(new DW.SimplePosition { X = 0, Y = 0 }, new DW.HorizontalPosition(new DW.PositionOffset(((long)(f.X * 12700)).ToString())) { RelativeFrom = DW.HorizontalRelativePositionValues.Page }, new DW.VerticalPosition(new DW.PositionOffset(((long)((f.Line ?? f.Y) * 12700)).ToString())) { RelativeFrom = f.Line != null ? DW.VerticalRelativePositionValues.Line : DW.VerticalRelativePositionValues.Page }, new DW.Extent { Cx = cx, Cy = cy }, new DW.EffectExtent { LeftEdge = 0, TopEdge = 0, RightEdge = 0, BottomEdge = 0 }, new DW.WrapNone(), new DW.DocProperties { Id = id, Name = "Picture " + id, Description = Clean(f.Alt) }, new DW.NonVisualGraphicFrameDrawingProperties(new A.GraphicFrameLocks { NoChangeAspect = true }),
+            new A.Graphic(new A.GraphicData(new PIC.Picture(new PIC.NonVisualPictureProperties(new PIC.NonVisualDrawingProperties { Id = id, Name = "Picture " + id }, new PIC.NonVisualPictureDrawingProperties()), new PIC.BlipFill(new A.Blip { Embed = to.GetIdOfPart(part) }, new A.Stretch(new A.FillRectangle())), new PIC.ShapeProperties(new A.Transform2D(new A.Offset { X = 0, Y = 0 }, new A.Extents { Cx = cx, Cy = cy }), new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle }))) { Uri = "http://schemas.openxmlformats.org/drawingml/2006/picture" }))
+        { DistanceFromTop = 0, DistanceFromBottom = 0, DistanceFromLeft = 0, DistanceFromRight = 0, SimplePos = false, RelativeHeight = id, BehindDoc = true, Locked = false, LayoutInCell = true, AllowOverlap = true };
     }
     /// <summary>Removes characters that are not allowed inside Word files.</summary>
     static string Clean(string s) => new((s ?? "").Where(c => c >= ' ' || c is '\n' or '\t').ToArray());

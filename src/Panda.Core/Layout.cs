@@ -2,16 +2,19 @@ using System.Text.RegularExpressions;
 namespace Panda.Core;
 
 /// <summary>A word with its position, from a PDF or from OCR. Y grows downwards.</summary>
-public class Word { public string Text; public double X, Y, R, B, Size; public float Conf = 100; public bool Bold, Italic; public string Font, Color; public double CY => (Y + B) / 2; }
-public class PageWords { public double Width, Height; public bool Ocr; public List<Word> Words = []; public List<Rule> Rules = []; public List<(byte[] Data, double Y, double W, double H)> Images = []; }
+public class Word { public string Text; public double X, Y, R, B, Size; public float Conf = 100; public bool Bold, Italic; public string Font, Color; public bool Underline, Caps; public int Raise, Row; public double Base; public double CY => (Y + B) / 2; }
+public class PageWords { public double Width, Height, Angle, Points = 1; public bool Ocr, Exact, Dark; public string Face; public double Stretch = 1; internal Dictionary<Word, double> Trace = []; public List<Float> Floats = []; public List<Word> Words = []; public List<Rule> Rules = []; internal double Slack; internal Func<double, double, double, double, string> Shade; public List<(byte[] Data, double Y, double W, double H)> Images = []; }
 /// <summary>A straight line on the page. At is its fixed position; From and To are its ends.</summary>
 public record Rule(bool Horizontal, double At, double From, double To);
-public class Cell { public string Text = ""; public float Conf = 100; public int ColSpan = 1, RowSpan = 1; public bool Covered, Bold; public string Font; public double Size; }
-public class TextRun { public string Text, Font, Color; public bool Bold, Italic; public double Size; }
+public class Cell { public string Text = ""; public float Conf = 100; public int ColSpan = 1, RowSpan = 1; public bool Covered, Bold; public string Font, Color, Fill; public bool Italic; public double Size, L = double.NaN, R, Before, After; public Align Align; }
+public class TextRun { public string Text, Font, Color; public bool Bold, Italic, Underline, Caps, Super; public double Size, Spread; }
 public abstract class Block { public double Y; }
 public enum Align { Left, Center, Right }
-public class Para : Block { public List<string> Lines = []; public string Text; public int Heading; public bool Bold; public List<TextRun> Runs = []; public Align Align; public double Indent, Before; }
-public class Table : Block { public List<Cell[]> Rows = []; public double[] Widths; public bool Ruled; }
+public class Para : Block { public List<string> Lines = []; public string Text; public int Heading; public bool Bold; public List<TextRun> Runs = []; public Align Align; public double Indent, Before, Hang, LineHeight, RightIndent; public bool Exact, Justify; public List<double> Tabs = []; public double Top, End, RuleGap, After; public string Rule; public bool Fitted; public List<Float> Floats = []; }
+/// <summary>Starts a page, or a part of one with its own columns, at its real size and margins.</summary>
+public class Sheet : Block { public double W, H, Left, Right, Top, Bottom, Gap; public int Columns = 1; public bool Same; public List<Float> Floats = []; }
+public class ColumnBreak : Block;
+public class Table : Block { public List<Cell[]> Rows = []; public double[] Widths, Heights; public bool Ruled, Exact; public double X, Before; }
 public class Picture : Block { public byte[] Data; public double W, H; }
 public class PageBreak : Block;
 
@@ -82,7 +85,7 @@ public static class Layout
     }
 
     /// <summary>Rebuilds tables from their drawn lines, including merged cells and text that wraps inside a cell.</summary>
-    static List<Table> Grids(PageWords page, out List<Word> rest)
+    internal static List<Table> Grids(PageWords page, out List<Word> rest)
     {
         rest = page.Words; var tables = new List<Table>(); if (page.Rules.Count < 4 || page.Words.Count == 0) return tables; double tol = Math.Max(2.5, page.Words.Select(w => w.Size).OrderBy(x => x).ElementAt(page.Words.Count / 2) * .3);
         var left = page.Rules.Take(6000).ToList(); var groups = new List<List<Rule>>();
@@ -97,18 +100,22 @@ public static class Layout
         foreach (var g in groups)
         {
             var hs = g.Where(r => r.Horizontal).ToList(); var vs = g.Where(r => !r.Horizontal).ToList(); var ys = Snap(hs.Select(r => r.At)); var xs = Snap(vs.Select(r => r.At)); int R = ys.Count - 1, C = xs.Count - 1; if (R < 1 || C < 2 || R * C < 4 || R > 2000 || C > 100) continue;
+            // an outer line that is too faint shows where the other lines stop
+            double Edge(IEnumerable<double> v) { var l = v.OrderBy(x => x).ToList(); return l[l.Count / 2]; } var wide = hs.Where(r => r.To - r.From > (xs[^1] - xs[0]) * .9).ToList(); if (wide.Count >= 3) { double a = Edge(wide.Select(r => r.From)), b = Edge(wide.Select(r => r.To)); if (xs[0] - a > tol * 3) xs.Insert(0, a); if (b - xs[^1] > tol * 3) xs.Add(b); C = xs.Count - 1; }
             bool Covers(List<Rule> l, double at, double a, double b) { double got = 0; foreach (var r in l) if (Math.Abs(r.At - at) < tol * 1.6) got += Math.Max(0, Math.Min(r.To, b) - Math.Max(r.From, a)); return got > (b - a) * .5; }
             var inside = page.Words.Where(w => !taken.Contains(w) && w.CY > ys[0] && w.CY < ys[^1] && (w.X + w.R) / 2 > xs[0] && (w.X + w.R) / 2 < xs[^1]).ToList(); if (inside.Count < 2) continue;
             var owner = new (int, int)[R, C]; for (int r = 0; r < R; r++) for (int c = 0; c < C; c++) owner[r, c] = (-1, -1); var cells = new Cell[R][]; for (int r = 0; r < R; r++) cells[r] = Enumerable.Range(0, C).Select(_ => new Cell()).ToArray();
+            // coloured heading rows often hide the lines between the headings
+            bool Apart(int r, int c) => (r + 1 < R && Covers(vs, xs[c], ys[r + 1], ys[r + 2]) || r > 0 && Covers(vs, xs[c], ys[r - 1], ys[r])) && inside.Where(w => w.CY > ys[r] && w.CY < ys[r + 1]).ToList() is var q && !q.Any(w => w.X < xs[c] - tol * .5 && w.R > xs[c] + tol * .5) && q.Any(w => w.X >= xs[c] - tol && w.X < xs[c + 1]) && q.Any(w => w.R <= xs[c] + tol && w.R > xs[c - 1]);
             for (int r = 0; r < R; r++) for (int c = 0; c < C; c++)
                 {
-                    if (owner[r, c].Item1 >= 0) continue; int c2 = c, r2 = r; while (c2 + 1 < C && owner[r, c2 + 1].Item1 < 0 && !Covers(vs, xs[c2 + 1], ys[r], ys[r + 1])) c2++;
+                    if (owner[r, c].Item1 >= 0) continue; int c2 = c, r2 = r; while (c2 + 1 < C && owner[r, c2 + 1].Item1 < 0 && !Covers(vs, xs[c2 + 1], ys[r], ys[r + 1]) && !Apart(r, c2 + 1)) c2++;
                     while (r2 + 1 < R && Enumerable.Range(c, c2 - c + 1).All(q => owner[r2 + 1, q].Item1 < 0 && !Covers(hs, ys[r2 + 1], xs[q], xs[q + 1])) && Enumerable.Range(c + 1, c2 - c).All(q => !Covers(vs, xs[q], ys[r2 + 1], ys[r2 + 2]))) r2++;
                     for (int a = r; a <= r2; a++) for (int b = c; b <= c2; b++) { owner[a, b] = (r, c); if (a != r || b != c) cells[a][b].Covered = true; } cells[r][c].ColSpan = c2 - c + 1; cells[r][c].RowSpan = r2 - r + 1;
                 }
             if (cells.SelectMany(x => x).Count(x => !x.Covered) < 4) continue;
             var put = new Dictionary<(int, int), List<Word>>(); foreach (var w in inside) { int r = ys.FindLastIndex(y => y <= w.CY), c = xs.FindLastIndex(x => x <= (w.X + w.R) / 2); var o = owner[Math.Clamp(r, 0, R - 1), Math.Clamp(c, 0, C - 1)]; if (!put.TryGetValue(o, out var l)) put[o] = l = []; l.Add(w); taken.Add(w); }
-            var t = new Table { Y = ys[0], Ruled = true, Widths = [.. Enumerable.Range(0, C).Select(i => xs[i + 1] - xs[i])] };
+            var t = new Table { Y = ys[0], Ruled = true, X = xs[0], Widths = [.. Enumerable.Range(0, C).Select(i => xs[i + 1] - xs[i])], Heights = [.. Enumerable.Range(0, R).Select(i => ys[i + 1] - ys[i])] };
             for (int r = 0; r < R; r++)
             {
                 var text = Enumerable.Range(0, C).Select(c => put.TryGetValue((r, c), out var l) ? Lines(l) : []).ToArray(); var full = text.Where(x => x.Count > 0).ToList(); int n = full.Count == 0 ? 1 : full[0].Count;
@@ -119,7 +126,7 @@ public static class Layout
             tables.Add(t);
         }
         if (taken.Count > 0) rest = page.Words.Where(w => !taken.Contains(w)).ToList(); return tables;
-        static Cell Make(Cell c, List<Line> l) { c.Text = string.Join(" ", l.Select(x => x.Text)); c.Conf = l.SelectMany(x => x.Words).Min(w => w.Conf); c.Bold = l.All(x => x.Words.All(w => w.Bold)); c.Font = l[0].Words[0].Font; c.Size = c.Font == null ? 0 : Math.Round(l[0].Words[0].Size * 2) / 2; return c; }
+        static Cell Make(Cell c, List<Line> l) { c.Text = string.Join(" ", l.Select(x => x.Text)); c.Conf = l.SelectMany(x => x.Words).Min(w => w.Conf); c.Bold = l.All(x => x.Words.All(w => w.Bold)); c.Font = l[0].Words[0].Font; c.Size = c.Font == null ? 0 : Math.Round(l[0].Words[0].Size * 2) / 2; Look(c, l.SelectMany(x => x.Words).ToList()); return c; }
     }
 
     static List<Block> Flow(PageWords page, List<Word> words, List<(byte[] Data, double Y, double W, double H)> images)
@@ -142,9 +149,9 @@ public static class Layout
                 var cols = run.Count(l => l.Cells().Count > 1) >= 2 ? Columns(run) : [];
                 if (cols.Count < 2) { buf.AddRange(run); i = last + 1; continue; }
                 Paragraphs(buf, body, outp, page); buf.Clear();
-                var grid = run.Select(l => Row(l, cols)).ToList();
+                var grid = Heads(run.Select(l => Row(l, cols)).ToList());
                 double AvgLen(int c) => grid.Where(r => r[c].Text != "").Select(r => (double)r[c].Text.Length).DefaultIfEmpty(0).Average();
-                if (cols.Count == 2 && AvgLen(0) > 28 && AvgLen(1) > 28)
+                if (cols.Count == 2 && grid[0].Length == 2 && AvgLen(0) > 28 && AvgLen(1) > 28)
                 {   // newspaper-style text columns, not a table
                     for (int c = 0; c < 2; c++)
                     {
@@ -152,7 +159,7 @@ public static class Layout
                         Paragraphs(Lines(run.SelectMany(l => l.Words).Where(w => ((w.X + w.R) / 2 > mid) == (cc == 1))), body, outp, null);
                     }
                 }
-                else outp.Add(new Table { Rows = grid, Y = run[0].Y, Widths = [.. cols.Select((c, n) => (n + 1 < cols.Count ? cols[n + 1].Item1 : c.Item2 + body) - c.Item1)] });
+                else outp.Add(new Table { Rows = grid, Y = run[0].Y, Widths = grid[0].Length < cols.Count ? null : [.. cols.Select((c, n) => (n + 1 < cols.Count ? cols[n + 1].Item1 : c.Item2 + body) - c.Item1)] });
                 i = last + 1;
             }
             Paragraphs(buf, body, outp, page);
@@ -187,7 +194,18 @@ public static class Layout
         return cols;
     }
 
-    static Cell[] Row(Line l, List<(double A, double B)> cols)
+    /// <summary>A heading that stands left of the amounts below it can look like a column of its own: it goes back above them.</summary>
+    static List<Cell[]> Heads(List<Cell[]> rows)
+    {
+        if (rows.Count < 3) return rows; int first = rows.FindIndex(r => r.Count(c => c.Text != "") >= 3); if (first < 0 || rows.Count - first < 3) return rows; bool Has(int r, int c) => rows[r][c].Text != "";
+        for (int c = rows[0].Length - 2; c >= 0; c--)
+        {   // Debit and Credit both have a heading, so they are never joined
+            if (Has(first, c) == Has(first, c + 1) || Enumerable.Range(0, rows.Count).Any(r => Has(r, c) && Has(r, c + 1))) continue; int q = Has(first, c) ? c : c + 1; if (rows[first][q].Text.Any(char.IsDigit)) continue;
+            foreach (var r in rows) if (r[c].Text == "") r[c] = r[c + 1]; int gone = c + 1; rows = [.. rows.Select(r => r.Where((_, i) => i != gone).ToArray())];
+        }
+        return rows;
+    }
+    internal static Cell[] Row(Line l, List<(double A, double B)> cols)
     {
         var r = cols.Select(_ => new Cell()).ToArray();
         foreach (var c in l.Cells())
@@ -199,12 +217,13 @@ public static class Layout
                 if (ov > 0 && best > 0) continue;      // a wide cell belongs to the first column it touches
                 if (ov > best) { best = ov; k = i; }
             }
-            r[k].Text = (r[k].Text + " " + c.Text).Trim(); r[k].Conf = Math.Min(r[k].Conf, c.Words.Min(w => w.Conf)); r[k].Bold = c.Words.All(w => w.Bold); r[k].Font = c.Words[0].Font; r[k].Size = r[k].Font == null ? 0 : Math.Round(c.Words[0].Size * 2) / 2;
+            r[k].Text = (r[k].Text + " " + c.Text).Trim(); r[k].Conf = Math.Min(r[k].Conf, c.Words.Min(w => w.Conf)); r[k].Bold = c.Words.All(w => w.Bold); r[k].Font = c.Words[0].Font; r[k].Size = r[k].Font == null ? 0 : Math.Round(c.Words[0].Size * 2) / 2; Look(r[k], c.Words);
         }
         return r;
     }
+    static void Look(Cell c, List<Word> w) { double a = w.Min(x => x.X), b = w.Max(x => x.R); if (double.IsNaN(c.L)) { c.L = a; c.R = b; c.Italic = w.All(x => x.Italic); c.Color = w.All(x => x.Color == w[0].Color) ? w[0].Color : null; } else { c.L = Math.Min(a, c.L); c.R = Math.Max(b, c.R); } }
 
-    static readonly Regex Bullet = new(@"^([•●▪◦‣\-–*]|\(?\d{1,2}[.)]|\(?[a-z][.)])(\s|$)");
+    internal static readonly Regex Bullet = new(@"^([•●▪◦‣\-–*]|\(?\d{1,2}[.)]|\(?[a-z][.)])(\s|$)");
     static void Paragraphs(List<Line> lines, double body, List<Block> outp, PageWords page)
     {
         if (lines.Count == 0) return;
