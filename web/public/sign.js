@@ -211,10 +211,11 @@ for (const box of document.querySelectorAll('[data-maker]')) {
   const mark = () => [...grid.children].forEach((b, k) => b.setAttribute('aria-pressed', k === look));
   function all() { const own = Pen2.isArabic(name.value); spell.hidden = !(lang === 'ar' && !own && name.value.trim()); box.querySelectorAll('[data-lang]').forEach(b => { b.setAttribute('aria-pressed', own ? b.dataset.lang === 'ar' : b.dataset.lang === lang); b.disabled = own && b.dataset.lang === 'en'; }); tiles(); sign(); }
   const later = () => { clearTimeout(wait); wait = setTimeout(all, 90); };
-  name.addEventListener('input', () => { arab.value = Pen2.inArabic(name.value.trim() || name.placeholder); later(); }); arab.addEventListener('input', later); arab.value = Pen2.inArabic(name.value || name.placeholder);
-  box.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { lang = b.dataset.lang; all(); });
+  const tell = (a, b) => dispatchEvent(new CustomEvent('panda-step', { detail: [a, b] }));   // says that a signature was tried, never the name
+  name.addEventListener('input', () => { tell('signature', 'typed a name'); arab.value = Pen2.inArabic(name.value.trim() || name.placeholder); later(); }); arab.addEventListener('input', later); arab.value = Pen2.inArabic(name.value || name.placeholder);
+  box.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { lang = b.dataset.lang; tell('signature', lang === 'ar' ? 'Arabic' : 'English'); all(); });
   for (const [q, set] of [['data-pen', v => weight = +v], ['data-ink', v => color = v]]) box.querySelectorAll(`[${q}]`).forEach(b => b.onclick = () => { set(b.getAttribute(q)); box.querySelectorAll(`[${q}]`).forEach(o => o.setAttribute('aria-pressed', o === b)); all(); });
-  more.onclick = () => { shown = 20; more.hidden = true; grid.classList.add('all'); tiles(); };
+  more.onclick = () => { tell('signature', 'all 20 styles'); shown = 20; more.hidden = true; grid.classList.add('all'); tiles(); };
   let size = 0; new ResizeObserver(() => { if (box.clientWidth !== size) { size = box.clientWidth; run++; big.style.clipPath = ''; tiles(); paint(big, Pen2.write(text(), look, weight), 10); } }).observe(box);
   new IntersectionObserver((l, o) => { if (l.some(x => x.isIntersecting)) { o.disconnect(); seen = true; sign(); } }, { threshold: .3 }).observe(big); all();
 }

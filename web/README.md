@@ -44,6 +44,10 @@ Buyers download `/launcher?order=&key=`: `public/download/PandaLauncher.msi` wit
 
 New app version: upload it to storage and add its changes to `news.json`. New launcher: raise the version in `src/Panda.Launcher/Panda.Launcher.csproj`, copy the built MSI to `public/download` and update `launcher.json` (version and SHA-256).
 
+## Journey
+
+The panel's Journey page shows visits: pages, clicks, source, device, country and how far each one got. `public/site.js` sends the steps to `/api/step`, the shop saves them every few seconds with the function `panda-journey` in the ImageToText project (tables `panda_site.visits` and `panda_site.steps`, deleted after 180 days). Names, emails and IP addresses are never sent. Robots, signed-in admins, visitors in Europe and visits with `?utm_source=test` are not counted. Add `?utm_source=facebook&utm_campaign=name` to links you post.
+
 ## Admin
 
 `/admin` shows sales, customers and downloads. Sign-in is a code by email. The people are in table `panda.admins`; the superadmin adds and removes others in the panel. The numbers come from the database function `panda_admin`. MRR is the last 30 days of sales and ARR is that times twelve, because the app is one payment.

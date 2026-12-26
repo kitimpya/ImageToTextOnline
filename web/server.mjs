@@ -34,12 +34,13 @@ async function checkout(b, req) {
   const email = String(b.email || '').trim(), currency = b.currency === 'USD' ? 'USD' : 'KES'; if (!goodEmail(email)) throw new Say('Please enter a full email address, such as name@example.com.');
   const reference = 'panda-' + crypto.randomBytes(16).toString('hex').slice(0, 20);
   const row = { reference, email, currency, amount: PRICE[currency], country: req.headers['cf-ipcountry'] || '', source: String(b.source || '').replace(/^txn_/, '').slice(0, 160) };
+  const begun = () => { if (VISIT.test(b.visit || '')) keepStep({ v: b.visit, reference, at: new Date().toISOString(), k: 'act', p: '/checkout', d: 'checkout|' + currency }); };
   if (currency === 'USD' && padFor(email)) try {   // the order remembers its Paddle transaction in front of its source
     const t = await paddle('/transactions', { items: [{ price_id: E.PADDLE_PRICE_ID, quantity: 1 }], custom_data: { reference } }); if (!TXN.test(t.id + '|')) throw new Error('unexpected transaction id');
-    await db('create', { ...row, source: t.id + '|' + row.source }); return { paddle: { transaction: t.id, token: E.PADDLE_CLIENT_TOKEN, test: PAD.test, email, done: `${SITE}/thank-you?reference=${reference}` } };
+    await db('create', { ...row, source: t.id + '|' + row.source }); begun(); return { paddle: { transaction: t.id, token: E.PADDLE_CLIENT_TOKEN, test: PAD.test, email, done: `${SITE}/thank-you?reference=${reference}` } };
   } catch (e) { console.error('paddle', e.message); if (!E.PAYSTACK_SECRET_KEY) throw new Say('The payment page could not be opened. Please try again in a minute.', 409); }
   if (!E.PAYSTACK_SECRET_KEY) throw new Say('Payments in Ksh are not open yet. Please choose $2 and pay by card.', 503);
-  await db('create', row);
+  await db('create', row); begun();
   try { const r = await paystack('/transaction/initialize', { email, amount: PRICE[currency], currency, reference, callback_url: `${SITE}/thank-you`, metadata: { cancel_action: `${SITE}/checkout`, custom_fields: [{ display_name: 'Product', variable_name: 'product', value: 'ImageToText Panda for Windows' }] } }); return { url: r.data.authorization_url }; }
   catch (e) { console.error('checkout', currency, e.message); throw new Say(currency === 'USD' ? 'Dollar payments are not available right now. Please choose Ksh and pay by card or M-PESA.' : 'The payment page could not be opened. Please try again in a minute.', 409); }   // not 502: Cloudflare would hide the message
 }
@@ -93,7 +94,7 @@ async function sweep() { if (need.length) return; try { for (const o of await db
 const FILES = (E.FILES_URL || 'https://aautylhfgowdfqbbivyz.supabase.co').replace(/\/+$/, ''), sent = new Set();
 let release;   // the file is fetched once from private storage, checked, then served from this computer's disk
 const getRelease = () => release ??= fetchRelease().then(f => { if (f.old) setTimeout(() => { release = null; }, 60000).unref(); return f; }).catch(e => { release = null; throw e; });
-async function newest() { const nonce = crypto.randomBytes(32).toString('hex'); sent.add(nonce); try { return await call(`${FILES}/functions/v1/panda-files`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nonce }) }, 20000); } finally { sent.delete(nonce); } }
+const newest = () => ask('panda-files', {});
 /** While a new shop is starting, Supabase may still reach the old one. Then the file in the first storage is used and the newest is asked for again a minute later. */
 async function fetchRelease() { try { return await fetchFile(await newest()); } catch (e) { console.error('newest installer', e.message); return { ...await fetchFile(await call(`${E.SUPABASE_URL}/functions/v1/panda-files`, { method: 'POST', headers: { 'x-panda-key': E.PANDA_SHOP_KEY, 'content-type': 'application/json' }, body: '{}' })), old: true }; } }
 async function fetchFile(m) {
@@ -110,6 +111,24 @@ async function download(req, res, q) {
   const o = req.method === 'GET' && from === 0 ? await db('downloaded', { reference: ref }) : await db('get', { reference: ref }); if (!o || o.status !== 'paid') throw new Say('This link has been used many times and is now closed. Please ask for a new one.', 403);
   res.writeHead(m ? 206 : 200, { 'content-type': 'application/vnd.microsoft.portable-executable', 'content-length': to - from + 1, 'content-disposition': `attachment; filename="${f.name}"`, 'accept-ranges': 'bytes', 'cache-control': 'private, no-store', ...(m ? { 'content-range': `bytes ${from}-${to}/${f.size}` } : {}) });
   if (req.method === 'HEAD') return res.end(); await pipeline(fs.createReadStream(f.file, { start: from, end: to }), res).catch(() => { });
+}
+
+// ---------- the way visitors take through the website ----------
+// Steps are gathered here and saved together, a few seconds later. No address, name or email is kept: a visit is only a random number.
+const ask = async (fn, b, ms = 20000) => { const nonce = crypto.randomBytes(32).toString('hex'); sent.add(nonce); try { return await call(`${FILES}/functions/v1/${fn}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...b, nonce }) }, ms); } finally { sent.delete(nonce); } };
+const VISIT = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, KINDS = ['view', 'leave', 'act']; const met = new Set(); let steps = [], saving = null, due = null;
+const SITES = [[/(^|\.)(facebook|fb)\.com$|^fb$|^facebook/, 'Facebook'], [/(^|\.)(t\.co|twitter\.com|x\.com)$|^x$|^twitter$/, 'X'], [/(^|\.)instagram\.com$|^ig$|^instagram$/, 'Instagram'], [/(^|\.)tiktok\.com$|^tiktok$/, 'TikTok'], [/(^|\.)(whatsapp\.com|wa\.me)$|^whatsapp$/, 'WhatsApp'], [/(^|\.)(youtube\.com|youtu\.be)$|^youtube$/, 'YouTube'], [/(^|\.)linkedin\.com$|(^|\.)lnkd\.in$|^linkedin$/, 'LinkedIn'], [/(^|\.)google\.[a-z.]+$|^google$/, 'Google'], [/(^|\.)bing\.com$|^bing$/, 'Bing'], [/(^|\.)(chatgpt|openai)\.com$|^chatgpt/, 'ChatGPT'], [/(^|\.)paystack\.(com|co)$/, '']];
+function source(ref, utm, ua) { const own = SITE.replace(/^https?:\/\/(www\.)?/, ''); for (const x of [utm, ref]) { const v = String(x || '').toLowerCase().replace(/^www\./, '').slice(0, 60); if (!v || v === own || !/^[\w.\- ]+$/.test(v)) continue; const k = SITES.find(([r]) => r.test(v)); if (k) { if (k[1]) return k[1]; continue; } return v; } return /FBA[NV]/.test(ua) ? 'Facebook' : /Instagram/.test(ua) ? 'Instagram' : /WhatsApp/.test(ua) ? 'WhatsApp' : /TikTok|musical_ly/.test(ua) ? 'TikTok' : 'Direct'; }
+const machine = ua => /iPhone|iPod/.test(ua) ? ['phone', 'iPhone'] : /iPad/.test(ua) ? ['tablet', 'iPad'] : /Android/.test(ua) ? [/Mobile/.test(ua) ? 'phone' : 'tablet', 'Android'] : ['computer', /Windows/.test(ua) ? 'Windows' : /Macintosh/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'Chromebook' : 'Linux'];
+function keepStep(x) { if (steps.length < 5000) steps.push(x); if (steps.length >= 200) saveSteps(); else due ||= setTimeout(saveSteps, +E.JOURNEY_WAIT || 8000).unref(); }
+async function saveSteps() { clearTimeout(due); due = null; if (saving) return saving; if (!steps.length) return; const l = steps.splice(0, 1000); return saving = ask('panda-journey', { save: l }).catch(e => { console.error('journey', e.message); steps = [...l, ...steps].slice(-5000); due ||= setTimeout(saveSteps, 60000).unref(); }).finally(() => { saving = null; if (steps.length && !due) due = setTimeout(saveSteps, 2000).unref(); }); }
+async function journey(req, res) {
+  limit(req, 'step', 400); const ua = String(req.headers['user-agent'] || ''), b = await read(req); res.writeHead(204, SAFE); res.end();
+  // people of the shop, robots and tests are not visitors
+  if (!VISIT.test(b.v || '') || !Array.isArray(b.e) || /panda_admin=/.test(req.headers.cookie || '') || !ua || /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|monitor|curl|python/i.test(ua)) return;
+  if (VISIT.test(b.n || '')) { if (met.has(b.n)) return; met.add(b.n); if (met.size > 5000) met.delete(met.values().next().value); }   // the same message twice
+  const [device, os] = machine(ua), text = (x, n) => x == null ? null : String(x).replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n) || null, country = /^[A-Z]{2}$/.test(req.headers['cf-ipcountry'] || '') ? req.headers['cf-ipcountry'] : null, about = { v: b.v, source: source(b.r, b.s, ua), campaign: text(b.c, 60), country, device, os, again: !!b.o };
+  for (const x of b.e.slice(0, 25)) { const page = String(x?.p || ''); if (!KINDS.includes(x?.k) || !/^\/[\w\-/]{0,80}$/.test(page)) continue; keepStep({ ...about, at: new Date(Date.now() - Math.min(36e5, Math.max(0, +x.a || 0))).toISOString(), k: x.k, p: page, d: text(x.d, 90) }); }
 }
 
 // ---------- launcher ----------
@@ -168,6 +187,7 @@ async function admin(req, res, p) {
   const me = await whois(req); if (!me) throw new Say('Please sign in.', 401); const page = { q: String(b.q || ''), limit: Math.min(5000, Math.max(1, +b.limit || 25)), offset: Math.max(0, +b.offset || 0), status: ['paid', 'pending'].includes(b.status) ? b.status : '' };
   if (p === '/api/admin/stats') return json(res, 200, { me, ...await boss('stats'), version: await getRelease().then(r => r.version).catch(() => '') });
   if (p === '/api/admin/orders' || p === '/api/admin/customers') return json(res, 200, await boss(p.slice(11), page));
+  if (p === '/api/admin/journey') { await saveSteps(); return json(res, 200, await ask('panda-journey', REF.test(b.reference || '') ? { reference: b.reference, most: 20 } : { days: [1, 7, 30, 90].includes(b.days) ? b.days : 30, most: 3000 })); }
   if (p === '/api/admin/send') { if (!REF.test(b.reference || '')) throw new Say('This order was not found.', 404); const o = await db('get', { reference: b.reference }); if (o?.status !== 'paid') throw new Say('Only paid orders have a download link.'); await mail(o, true); return json(res, 200, { ok: true }); }
   if (p.startsWith('/api/admin/admins')) {
     if (me.role !== 'superadmin') throw new Say('Only the superadmin can do this.', 403);
@@ -187,7 +207,8 @@ export const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/')) return await admin(req, res, p);
     if (desk.has(p) && req.method === 'GET') { res.setHeader('x-robots-tag', 'noindex, nofollow'); return file(req, res, desk.get(p)); }
     if (req.method === 'POST') {
-      if (p === '/api/checkout') { limit(req, 'buy', 12); return json(res, 200, await checkout(await read(req), req)); }
+      if (p === '/api/checkout') { limit(req, 'buy', 12); const b = await read(req), r = await checkout(b, req); return json(res, 200, r); }
+      if (p === '/api/step') return await journey(req, res);
       if (p === '/api/resend') { limit(req, 'again', 4); const b = await read(req), email = String(b.email || '').trim(); if (!goodEmail(email)) throw new Say('Please enter the email address you paid with.'); if (need.length) throw new Say('This is not open yet.', 503); const [o] = await db('by_email', { email }); if (o) await mail(o, true); return json(res, 200, { ok: true }); }
       if (p === '/api/launcher') { limit(req, 'launcher', 60); return json(res, 200, await look(await read(req))); }
       // A webhook is only a nudge: the payment is always confirmed with Paystack before anything is sent.
@@ -213,4 +234,4 @@ export const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api')) return json(res, code, { error: m }); const f = files.get('/message'); const b = f.b.toString().replace('{{message}}', m.replace(/</g, '&lt;')); res.writeHead(code, { ...SAFE, 'content-type': f.type, 'cache-control': 'no-store' }); res.end(b);
   }
 });
-if (process.argv[1] === fileURLToPath(import.meta.url)) { const port = +E.PORT || 80; server.listen(port, '0.0.0.0', () => console.log('Panda shop on port ' + port)); if (!need.length) { getRelease().catch(e => console.error('installer', e.message)); setInterval(sweep, 120000).unref(); } for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => server.close(() => process.exit(0))); }
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const port = +E.PORT || 80; server.listen(port, '0.0.0.0', () => console.log('Panda shop on port ' + port)); if (!need.length) { getRelease().catch(e => console.error('installer', e.message)); setInterval(sweep, 120000).unref(); } for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { saveSteps().catch(() => { }).finally(() => server.close(() => process.exit(0))); setTimeout(() => process.exit(0), 9000).unref(); }); }
