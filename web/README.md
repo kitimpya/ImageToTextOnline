@@ -36,6 +36,8 @@ Webhook: `SITE_URL/api/paddle/webhook`, events `transaction.paid` and `transacti
 
 The pages in `public` are written by `node web/build/build.mjs` from `web/build/*.json` and `home-parts.html`. Edit those files, not the HTML, then run the command again.
 
+The signature panel is `web/build/sign.js`: the app's own signature code, written for the browser. After changing signatures in the app, change it there too and build. Letters and names are read from `src/Panda.Core/Assets`.
+
 ## Launcher
 
 Buyers download `/launcher?order=&key=`: `public/download/PandaLauncher.msi` with the order code in its name. The launcher asks `/api/launcher` for the newest version, then downloads the full installer from `/download`.
