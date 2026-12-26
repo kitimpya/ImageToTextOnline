@@ -48,6 +48,16 @@ if (new URLSearchParams(location.search).get('_ptxn')) fetch('/api/paddle').then
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 $$('[data-again]').forEach(f => f.addEventListener('submit', async e => { e.preventDefault(); const j = await send(f, '/api/resend', { email: f.email.value }); if (j) { const p = document.createElement('p'); p.setAttribute('role', 'status'); p.textContent = 'If this address has an order, the link is on its way. Check your spam folder too.'; f.replaceWith(p); } }));
 
+// ---------- on a phone: send the link to a computer ----------
+// The app needs Windows, so people on a phone or tablet can email themselves the page they are reading.
+if (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) {
+  const page = location.pathname.replace(/(.)\/+$/, '$1'); let k = 0;
+  const put = (at, where) => { if (!at) return; const id = 'later' + ++k, d = document.createElement('div'); d.className = 'later'; d.innerHTML = `<button type="button" class="ghost" aria-expanded="false" aria-controls="${id}">Email me the link for my computer</button><form id="${id}" class="buy" hidden><p>The app is for Windows. We send one email with the link, to open on your computer.</p><div class="field"><label class="sr" for="${id}e">Your email address</label><input id="${id}e" type="email" name="email" placeholder="Your email address" autocomplete="email" inputmode="email" required maxlength="254"><button type="submit">Send the link</button></div><p class="oops" role="alert" hidden></p></form>`; at.insertAdjacentElement(where, d);
+    const b = $('button', d), f = $('form', d); b.onclick = () => { const on = f.hidden; f.hidden = !on; b.setAttribute('aria-expanded', on); if (on) { f.email.focus({ preventScroll: true }); f.scrollIntoView({ block: 'center' }); step('later', 'opened'); } };
+    f.addEventListener('submit', async e => { e.preventDefault(); if (!await send(f, '/api/later', { email: f.email.value, page, currency })) return; step('later', 'sent'); const p = document.createElement('p'); p.setAttribute('role', 'status'); p.className = 'sentit'; p.textContent = 'Sent. Open the email on your Windows computer. If you do not see it, check your spam folder.'; d.replaceChildren(p); }); };
+  put($('.home-top .acts'), 'afterend'); $$('form[data-buy]').forEach(f => put(f, 'afterend'));
+}
+
 // ---------- after paying ----------
 const order = $('#order');
 if (order) {
