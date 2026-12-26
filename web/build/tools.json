@@ -69,7 +69,7 @@
   ],
   "get": [
    "Makes a normal .docx file, not a picture pasted into Word",
-   "Joins the lines of a paragraph so the text flows when you edit it",
+   "Joins the lines of a paragraph and keeps the letterhead in a real Word header",
    "Keeps tables as Word tables where it can see rows and columns",
    "Accepts PNG, WEBP, TIFF, BMP and HEIC pictures as well as JPG"
   ],
@@ -91,7 +91,7 @@
   "faq": [
    [
     "Will the Word file look exactly like the photo?",
-    "It keeps the text, paragraphs and tables, but not every font or decoration. It is meant to be edited, not to be a copy of the picture."
+    "Letters and forms stay close to the photo, with their headings, tables and letterhead. Some fonts and drawings may look a little different."
    ],
    [
     "Do I need Microsoft Word?",
@@ -553,7 +553,7 @@
   "t": "PDF to Word Converter for Windows",
   "h": "Make a PDF editable again",
   "d": "Convert PDF to Word on Windows without uploading it. Keeps fonts, colours and tables, and reads scanned pages. Pay once.",
-  "lead": "Get a .docx you can really edit. The panda keeps headings, colours and tables, and reads the words on scanned pages too.",
+  "lead": "Get a .docx you can really edit. The panda keeps the look of the page, header and footer included, and reads the words on scanned pages too.",
   "in": "Contract.pdf",
   "out": "Contract.docx",
   "show": "Rental agreement\nThe tenant agrees to pay the rent on the first day of every month.",
@@ -564,6 +564,7 @@
   ],
   "get": [
    "Keeps font styles, colours and tables",
+    "Puts letterheads and page numbers in a real Word header and footer you can edit",
    "Reads scanned pages with built-in text recognition",
    "Opens password-protected PDFs when you know the password",
    "Has no page limit or watermark"
@@ -724,11 +725,11 @@
   "show": "Tenant signature:  Wanjiku Kamau\nDate:  25 December 2026",
   "how": [
    "Select the PDF, click the panda and choose Sign PDF in More Tools.",
-   "Click Add signature, then type your name and pick a style. You can also draw it or use a photo.",
+   "Click Add signature, type your name, then choose English or Arabic, a pen and a style. You can also draw it or use a photo.",
    "Drag it to the right place and click Save signed PDF."
   ],
   "get": [
-   "Writes your name as a signature in twenty handmade styles, in English or Arabic",
+   "Writes your name in twenty handmade styles in English and twenty in Arabic, with a thin, medium or bold pen",
    "Removes the paper background from a photo of your signature",
    "Adds the date, initials or any words you type",
    "Can copy one item to the same place on every page",
