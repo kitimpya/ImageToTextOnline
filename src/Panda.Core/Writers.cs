@@ -25,7 +25,7 @@ public static class DocxWriter
         styles.Append(new Style(new StyleName { Val = "Normal" }) { Type = StyleValues.Paragraph, StyleId = "Normal", Default = true });
         for (int i = 1; i <= 3; i++)
             styles.Append(new Style(new StyleName { Val = "heading " + i }, new BasedOn { Val = "Normal" }, new NextParagraphStyle { Val = "Normal" }, new StyleParagraphProperties(new KeepNext(), new SpacingBetweenLines { Before = "240", After = "80" }, new OutlineLevel { Val = i - 1 }), new StyleRunProperties(new Bold(), new FontSize { Val = (40 - i * 5).ToString() })) { Type = StyleValues.Paragraph, StyleId = "Heading" + i });
-        st.Styles = styles; uint id = 1; bool brk = false, turn = false;
+        st.Styles = styles; uint id = 1; bool brk = false, turn = false, numbered = false; var made = new List<(int Side, double Tall, string Words, string Id)>();
         foreach (var b in blocks)
         {
             if (b is PageBreak) { brk = true; continue; }
@@ -34,7 +34,7 @@ public static class DocxWriter
             {
                 case Sheet s: Close(); sheet = s; if (!s.Same) waiting = [.. s.Floats.Where(f => f.Band == 0)]; break;
                 case ColumnBreak: turn = true; break;
-                case Para { Exact: true } p: body.Append(lastPar = Exactly(p)); if (turn) { lastPar.InsertAfter(new WRun(new Break { Type = BreakValues.Column }), lastPar.ParagraphProperties); turn = false; } foreach (var f in p.Floats) lastPar.Append(new WRun(new Drawing(Anchor(main, f, id++)))); Floating(lastPar); break;
+                case Para { Exact: true } p: body.Append(lastPar = Exactly(p)); if (turn) { lastPar.InsertAfter(new WRun(new Break { Type = BreakValues.Column }), lastPar.ParagraphProperties); turn = false; } foreach (var f in p.Floats) lastPar.Append(Place(main, f)); Floating(lastPar); break;
                 case Table { Exact: true } t: Gap(t.Before); body.Append(Grid(t)); lastPar = null; break;
                 case Para p:
                     var pp = new ParagraphProperties(); if (p.Heading > 0) pp.ParagraphStyleId = new ParagraphStyleId { Val = "Heading" + p.Heading };
@@ -75,16 +75,26 @@ public static class DocxWriter
         static string Tw(double pt) => ((int)Math.Round(pt * 20)).ToString();
         Paragraph Tiny(double h = 1) => new(new ParagraphProperties(new SpacingBetweenLines { Before = "0", After = "0", Line = Tw(Math.Max(1, h)), LineRule = LineSpacingRuleValues.Exact }));
         void Gap(double h) { if (lastPar?.ParagraphProperties is { } q) { if (h > .5) (q.SpacingBetweenLines ??= new()).After = Tw(h); } else if (h > .5 || body.LastChild is WTable) body.Append(Tiny(h)); }
-        void Floating(Paragraph to) { foreach (var f in waiting) to.Append(new WRun(new Drawing(Anchor(main, f, id++)))); waiting = []; }
+        static bool Alike(string a, string b) { if (a == b) return true; var x = a.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries); var y = b.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries); static string Digits(string[] v) => string.Join(' ', v.Where(t => t.Any(char.IsDigit)).Order()); return x.Length > 0 && y.Length > 0 && Digits(x) == Digits(y) && x.Intersect(y).Count() * 2.0 / (x.Distinct().Count() + y.Distinct().Count()) > .7; }
+        WRun Place(OpenXmlPart to, Float f) { if (f.Data != null) return new WRun(new Drawing(Anchor(to, f, id++))); uint n = id; id += (uint)(f.Layers?.Count ?? 0) + 1; return new WRun(new AlternateContent(Shape(f, n, f.Lines == null ? "" : string.Concat(f.Lines.Select(q => Exactly(q).OuterXml))))); }
+        void Floating(Paragraph to) { foreach (var f in waiting) to.Append(Place(main, f)); waiting = []; }
         void Close() { if (sheet == null) return; if (lastPar == null) body.Append(lastPar = Tiny()); Floating(lastPar); (lastPar.ParagraphProperties ??= new()).Append(Section(sheet)); lastPar = null; }
         SectionProperties Section(Sheet s)
         {
             var sp = new SectionProperties(); if (!s.Same)
             {   // letterheads go into the real header of the page, so typing never moves them
-                var hp = main.AddNewPart<HeaderPart>(); var par = Tiny(); hp.Header = new Header(par); foreach (var f in s.Floats.Where(f => f.Band > 0)) par.Append(new WRun(new Drawing(Anchor(hp, f, id++)))); hp.Header.Save(); sp.Append(new HeaderReference { Type = HeaderFooterValues.Default, Id = main.GetIdOfPart(hp) });
+                foreach (int side in new[] { 1, 2 })
+                {   // pages with the same letterhead share it: change it once and it changes everywhere
+                    var fs = s.Floats.Where(f => f.Band == side).OrderBy(f => f.Fill != null ? 0 : f.Lines != null ? 2 : 1).ToList(); string words = string.Join(" ", fs.Where(f => f.Lines != null).SelectMany(f => f.Lines).Select(q => string.Concat(q.Runs.Select(r => r.PageNumber ? "#" : r.Text)))); double tall = fs.Count == 0 ? 0 : fs.Max(f => f.Y + f.H) - fs.Min(f => f.Y); var like = made.FirstOrDefault(q => q.Side == side && (fs.Count == 0 ? q.Tall == 0 : q.Tall > 0 && Math.Abs(q.Tall - tall) < tall * .12 && Alike(q.Words, words))); string rid = like.Id;
+                    if (rid == null)
+                    {
+                        OpenXmlPart part = side == 1 ? main.AddNewPart<HeaderPart>() : main.AddNewPart<FooterPart>(); var par = Tiny(); foreach (var f in fs) par.Append(Place(part, f)); if (part is HeaderPart hp) { hp.Header = new Header(par); hp.Header.Save(); } else { var fp = (FooterPart)part; fp.Footer = new Footer(par); fp.Footer.Save(); } rid = main.GetIdOfPart(part); made.Add((side, tall, words, rid));
+                    }
+                    sp.Append(side == 1 ? new HeaderReference { Type = HeaderFooterValues.Default, Id = rid } : new FooterReference { Type = HeaderFooterValues.Default, Id = rid });
+                }
             }
             sp.Append(new SectionType { Val = s.Same ? SectionMarkValues.Continuous : SectionMarkValues.NextPage }, new PageSize { Width = (uint)Math.Clamp(s.W * 20, 1440, 31680), Height = (uint)Math.Clamp(s.H * 20, 1440, 31680), Orient = s.W > s.H ? PageOrientationValues.Landscape : PageOrientationValues.Portrait }, new PageMargin { Top = (int)(s.Top * 20), Bottom = (int)(s.Bottom * 20), Left = (uint)(s.Left * 20), Right = (uint)(s.Right * 20), Header = 0, Footer = 0, Gutter = 0 });
-            if (s.Columns > 1) sp.Append(new Columns { ColumnCount = (short)s.Columns, Space = Tw(s.Gap), EqualWidth = true }); return sp;
+            if (!numbered && !s.Same && s.PageStart is > -1000 and < 5000 && s.PageStart != 1) { sp.Append(new PageNumberType { Start = s.PageStart }); } if (!s.Same) numbered = true; if (s.Columns > 1) sp.Append(new Columns { ColumnCount = (short)s.Columns, Space = Tw(s.Gap), EqualWidth = true }); return sp;
         }
         Paragraph Exactly(Para p)
         {
@@ -94,7 +104,7 @@ public static class DocxWriter
             var par = new Paragraph(pp); foreach (var q in p.Runs)
             {
                 var rp = new RunProperties(); if (q.Font != null && q.Font != font) rp.Append(new RunFonts { Ascii = q.Font, HighAnsi = q.Font, ComplexScript = q.Font }); if (q.Bold) rp.Append(new Bold()); if (q.Italic) rp.Append(new Italic()); if (q.Caps) rp.Append(new SmallCaps()); if (q.Color != null) rp.Append(new Color { Val = q.Color }); if ((int)Math.Round(q.Spread * 20) is not 0 and var sp) rp.Append(new Spacing { Val = sp }); if (q.Size > 0 && Math.Abs(q.Size - usual.Size) > .1) rp.Append(new FontSize { Val = ((int)Math.Clamp(q.Size * 2, 4, 400)).ToString() }); if (q.Underline) rp.Append(new Underline { Val = UnderlineValues.Single }); if (q.Super) rp.Append(new VerticalTextAlignment { Val = VerticalPositionValues.Superscript });
-                var run = new WRun(); if (rp.HasChildren) run.RunProperties = rp; var bits = Clean(q.Text).Split('\t'); for (int i = 0; i < bits.Length; i++) { if (i > 0) run.Append(new TabChar()); if (bits[i] != "") run.Append(new Text(bits[i]) { Space = SpaceProcessingModeValues.Preserve }); } par.Append(run);
+                if (q.PageNumber) { var fr = new WRun(new Text(q.Text)); if (rp.HasChildren) fr.RunProperties = rp; par.Append(new SimpleField(fr) { Instruction = " PAGE " }); continue; } var run = new WRun(); if (rp.HasChildren) run.RunProperties = rp; var bits = Clean(q.Text).Split('\t'); for (int i = 0; i < bits.Length; i++) { if (i > 0) run.Append(new TabChar()); if (bits[i] != "") run.Append(new Text(bits[i]) { Space = SpaceProcessingModeValues.Preserve }); } par.Append(run);
             }
             return par;
         }
@@ -119,10 +129,29 @@ public static class DocxWriter
     }
     static DW.Anchor Anchor(OpenXmlPart to, Float f, uint id)
     {
-        bool jpg = f.Data[0] == 0xFF; var kind = jpg ? ImagePartType.Jpeg : ImagePartType.Png; var part = to is HeaderPart h ? h.AddImagePart(kind) : ((MainDocumentPart)to).AddImagePart(kind); part.FeedData(new MemoryStream(f.Data)); long cx = Math.Max(1, (long)(f.W * 12700)), cy = Math.Max(1, (long)(f.H * 12700));
+        bool jpg = f.Data[0] == 0xFF; var kind = jpg ? ImagePartType.Jpeg : ImagePartType.Png; var part = to is HeaderPart h ? h.AddImagePart(kind) : to is FooterPart ft ? ft.AddImagePart(kind) : ((MainDocumentPart)to).AddImagePart(kind); part.FeedData(new MemoryStream(f.Data)); long cx = Math.Max(1, (long)(f.W * 12700)), cy = Math.Max(1, (long)(f.H * 12700));
         return new DW.Anchor(new DW.SimplePosition { X = 0, Y = 0 }, new DW.HorizontalPosition(new DW.PositionOffset(((long)(f.X * 12700)).ToString())) { RelativeFrom = DW.HorizontalRelativePositionValues.Page }, new DW.VerticalPosition(new DW.PositionOffset(((long)((f.Line ?? f.Y) * 12700)).ToString())) { RelativeFrom = f.Line != null ? DW.VerticalRelativePositionValues.Line : DW.VerticalRelativePositionValues.Page }, new DW.Extent { Cx = cx, Cy = cy }, new DW.EffectExtent { LeftEdge = 0, TopEdge = 0, RightEdge = 0, BottomEdge = 0 }, new DW.WrapNone(), new DW.DocProperties { Id = id, Name = "Picture " + id, Description = Clean(f.Alt) }, new DW.NonVisualGraphicFrameDrawingProperties(new A.GraphicFrameLocks { NoChangeAspect = true }),
             new A.Graphic(new A.GraphicData(new PIC.Picture(new PIC.NonVisualPictureProperties(new PIC.NonVisualDrawingProperties { Id = id, Name = "Picture " + id }, new PIC.NonVisualPictureDrawingProperties()), new PIC.BlipFill(new A.Blip { Embed = to.GetIdOfPart(part) }, new A.Stretch(new A.FillRectangle())), new PIC.ShapeProperties(new A.Transform2D(new A.Offset { X = 0, Y = 0 }, new A.Extents { Cx = cx, Cy = cy }), new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle }))) { Uri = "http://schemas.openxmlformats.org/drawingml/2006/picture" }))
         { DistanceFromTop = 0, DistanceFromBottom = 0, DistanceFromLeft = 0, DistanceFromRight = 0, SimplePos = false, RelativeHeight = id, BehindDoc = true, Locked = false, LayoutInCell = true, AllowOverlap = true };
+    }
+    /// <summary>A Word shape: a coloured area, a text box, or a drawing whose colours are separate parts of one group.</summary>
+    static string Shape(Float f, uint id, string text)
+    {
+        long cx = Math.Max(1, (long)(f.W * 12700)), cy = Math.Max(1, (long)(f.H * 12700)); const string wps = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape", wpg = "http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"; string alt = System.Security.SecurityElement.Escape(Clean(f.Alt)), size = $"<a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm>", box = "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>", none = "<a:ln><a:noFill/></a:ln>", body, uri = wps, need = "wps";
+        string Fill(string c) => $"<a:solidFill><a:srgbClr val=\"{c}\"/></a:solidFill>"; const string plain = "<wps:bodyPr/>";
+        if (f.Lines != null) body = $"<wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr>{size}{box}<a:noFill/>{none}</wps:spPr><wps:txbx><w:txbxContent>{text}</w:txbxContent></wps:txbx><wps:bodyPr wrap=\"none\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"t\"><a:noAutofit/></wps:bodyPr></wps:wsp>";
+        else if (f.Fill != null) body = $"<wps:wsp><wps:cNvSpPr/><wps:spPr>{size}{box}{Fill(f.Fill)}{none}</wps:spPr>{plain}</wps:wsp>";
+        else
+        {
+            string One(Shapes.Layer l, string name)
+            {
+                var sb = new StringBuilder(); foreach (var r in l.Rings) { sb.Append($"<a:moveTo><a:pt x=\"{r[0].X}\" y=\"{r[0].Y}\"/></a:moveTo>"); foreach (var (x, y) in r.Skip(1)) sb.Append($"<a:lnTo><a:pt x=\"{x}\" y=\"{y}\"/></a:lnTo>"); sb.Append("<a:close/>"); }
+                return $"<wps:wsp>{name}<wps:cNvSpPr/><wps:spPr>{size}<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l=\"0\" t=\"0\" r=\"r\" b=\"b\"/><a:pathLst><a:path w=\"{f.Wide}\" h=\"{f.Tall}\">{sb}</a:path></a:pathLst></a:custGeom>{Fill(l.Color)}{none}</wps:spPr>{plain}</wps:wsp>";
+            }
+            if (f.Layers.Count == 1) body = One(f.Layers[0], ""); else { uri = wpg; need = "wpg"; uint n = id + 1; body = $"<wpg:wgp><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm></wpg:grpSpPr>{string.Concat(f.Layers.Select(l => One(l, $"<wps:cNvPr id=\"{n}\" name=\"Part {n++}\"/>")))}</wpg:wgp>"; }
+        }
+        string kind = f.Lines != null ? "Text " : f.Fill != null ? "Background " : "Drawing "; bool behind = f.Fill != null || f.Band == 0 && f.W * f.H > 40000;
+        return $"<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wps=\"{wps}\" xmlns:wpg=\"{wpg}\"><mc:Choice Requires=\"{need}\"><w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" simplePos=\"0\" relativeHeight=\"{id}\" behindDoc=\"{(behind ? 1 : 0)}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"page\"><wp:posOffset>{(long)(f.X * 12700)}</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"{(f.Line != null ? "line" : "page")}\"><wp:posOffset>{(long)((f.Line ?? f.Y) * 12700)}</wp:posOffset></wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><wp:wrapNone/><wp:docPr id=\"{id}\" name=\"{kind}{id}\" descr=\"{alt}\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"{uri}\">{body}</a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice></mc:AlternateContent>";
     }
     /// <summary>Removes characters that are not allowed inside Word files.</summary>
     static string Clean(string s) => new((s ?? "").Where(c => c >= ' ' || c is '\n' or '\t').ToArray());

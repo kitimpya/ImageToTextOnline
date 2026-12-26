@@ -3,8 +3,8 @@ using ImageMagick;
 using SkiaSharp;
 namespace Panda.Core;
 
-/// <summary>A picture that stays at its place on the page. Band: 1 is a letterhead, 2 is a footer, 0 is a signature, stamp or drawing.</summary>
-public class Float { public byte[] Data; public double X, Y, W, H; public int Band; public string Alt; public double? Line; }
+/// <summary>Something that stays at its place on the page: a photo (Data), a drawing (Layers, in a frame of Wide by Tall tenths of a pixel), a coloured area (Fill) or live text (Words, later Lines). Band: 1 is a letterhead, 2 is a footer, 0 is a signature, stamp or drawing.</summary>
+public class Float { public byte[] Data; public List<Shapes.Layer> Layers; public int Wide, Tall; public string Fill; public List<Word> Words; public List<Para> Lines; public double X, Y, W, H; public int Band; public string Alt; public double? Line; }
 
 /// <summary>Looks at the picture of a page the way a person would: which words are bold or underlined, which typeface it is, and what is a letterhead, a signature or a stamp rather than text.</summary>
 public static class Scan
@@ -52,6 +52,7 @@ public static class Scan
         public int Count(bool[] m, double x0, double y0, double x1, double y1) { int n = 0; for (int y = Math.Max(0, (int)y0); y < Math.Min(H, y1); y++) for (int x = Math.Max(0, (int)x0); x < Math.Min(W, x1); x++) if (m[y * W + x]) n++; return n; }
         /// <summary>The colour of the paper in a box, or nothing when it is white or nearly white.</summary>
         int[] paper;
+        public int[] Page { get { if (paper == null) Tint(0, 0, W, H); return paper ?? [255, 255, 255]; } }
         public string Tint(double x0, double y0, double x1, double y1)
         {
             var v = new List<(int L, int I)>(); for (int y = Math.Max(0, (int)y0); y < Math.Min(H, y1); y += 2) for (int x = Math.Max(0, (int)x0); x < Math.Min(W, x1); x += 2) { int i = y * W + x; v.Add((C[i * 3] * 3 + C[i * 3 + 1] * 6 + C[i * 3 + 2], i)); } if (v.Count < 12) return null;
@@ -94,7 +95,14 @@ public static class Scan
         {
             double w = (g.X1 - g.X0) * k, h = (g.Y1 - g.Y0) * k, x = g.X0 * k, y = g.Y0 * k; if (g.N < 25 || w < 5 && h < 5) continue;
             if (h < 6 && w > S * 6 && g.N * k * k / w < 3.5) { double mid = y + h / 2; if (!pg.Rules.Any(r => r.Horizontal && Math.Abs(r.At - mid) < 3 && r.From < x + w && r.To > x)) pg.Rules.Add(new(true, mid, x, x + w)); continue; }
-            using var part = clean.Clone(); part.Crop(new MagickGeometry(g.X0, g.Y0, (uint)(g.X1 - g.X0), (uint)(g.Y1 - g.Y0))); part.ResetPage(); bool wide = w > pg.Width * .9; pg.Floats.Add(new Float { Data = part.ToByteArray(MagickFormat.Png), X = x, Y = y, W = w, H = h, Band = wide && y < 6 && h < pg.Height * .3 ? 1 : wide && y + h > pg.Height - 6 && h < pg.Height * .3 ? 2 : 0, Alt = "Drawing" });
+bool wide = w > pg.Width * .9; var shape = new Float { X = x, Y = y, W = w, H = h, Wide = (g.X1 - g.X0) * 10, Tall = (g.Y1 - g.Y0) * 10, Band = wide && y < 6 && h < pg.Height * .3 ? 1 : wide && y + h > pg.Height - 6 && h < pg.Height * .3 ? 2 : 0, Alt = "Drawing" }; shape.Layers = Shapes.Trace(c, W, g.X0, g.Y0, g.X1, g.Y1, [255, 255, 255]); if (shape.Layers?.Count == 0) continue; if (shape.Layers == null) { using var part = clean.Clone(); part.Crop(new MagickGeometry(g.X0, g.Y0, (uint)(g.X1 - g.X0), (uint)(g.Y1 - g.Y0))); part.ResetPage(); shape.Data = part.ToByteArray(MagickFormat.Png); } pg.Floats.Add(shape);
+        }
+        // the words on a banner go with it into the header or footer
+        foreach (int band in new[] { 1, 2 })
+        {
+            var ground = pg.Floats.Where(f => f.Band == band).ToList(); if (ground.Count == 0) continue; double y0 = ground.Min(f => f.Y), y1 = ground.Max(f => f.Y + f.H); var on = pg.Words.Where(w => w.CY > y0 && w.CY < y1).ToList(); if (on.Count == 0 || on.Count == pg.Words.Count) continue; var blocks = new List<List<Line>>();
+            foreach (var l in Pieces(Layout.Lines(on), S, 1.5).OrderBy(l => l.Y)) { var to = blocks.FirstOrDefault(b => l.Y - b[^1].B < l.Size * .7 && l.Y > b[^1].Y + 2 && Math.Abs(b[0].X - l.X) < S); if (to != null) to.Add(l); else blocks.Add([l]); }
+            foreach (var b in blocks) { int row = 0; foreach (var l in b) { foreach (var w in l.Words) w.Row = row; row++; } var ws = b.SelectMany(l => l.Words).ToList(); pg.Words.RemoveAll(ws.Contains); pg.Floats.Add(new Float { Words = ws, Band = band, X = ws.Min(w => w.X), Y = ws.Min(w => w.Y), W = ws.Max(w => w.R) - ws.Min(w => w.X), H = ws.Max(w => w.B) - ws.Min(w => w.Y), Alt = string.Join(" ", ws.Select(w => w.Text)) }); }
         }
         var fills = pg.Shade; pg.Shade = (x0, y0, x1, y1) => fills?.Invoke(x0, y0, x1, y1) ?? (y1 - y0 < 2 ? px.Tint(x0 / k, y0 / k, x1 / k, y1 / k) : null);
     }
@@ -115,9 +123,9 @@ public static class Scan
         var o = new bool[W * H]; int n = (2 * r + 1) * (2 * r + 1); for (int y = r; y < H - r; y++) for (int x = r; x < W - r; x++) if (m[y * W + x]) o[y * W + x] = sum[(y + r + 1) * (W + 1) + x + r + 1] - sum[(y - r) * (W + 1) + x + r + 1] - sum[(y + r + 1) * (W + 1) + x - r] + sum[(y - r) * (W + 1) + x - r] > n * .9; return o;
     }
     /// <summary>Pieces of a line with a wide gap between them, such as two columns, can stand at slightly different heights.</summary>
-    static List<Line> Pieces(IEnumerable<Line> lines, double S)
+    internal static List<Line> Pieces(IEnumerable<Line> lines, double S, double gap = .8)
     {
-        var r = new List<Line>(); foreach (var l in lines) { int s = 0; for (int i = 1; i <= l.Words.Count; i++) if (i == l.Words.Count || l.Words[i].X - l.Words[i - 1].R > S * .8) { r.AddRange(Layout.Lines(l.Words.GetRange(s, i - s))); s = i; } } return r;
+        var r = new List<Line>(); foreach (var l in lines) { int s = 0; for (int i = 1; i <= l.Words.Count; i++) if (i == l.Words.Count || l.Words[i].X - l.Words[i - 1].R > (gap > 1 ? Math.Max(S, Math.Min(l.Words[i].Size, l.Words[i - 1].Size)) : S) * gap) { r.AddRange(Layout.Lines(l.Words.GetRange(s, i - s))); s = i; } } return r;
     }
     /// <param name="read">Reads the picture again after pen marks and underlines were taken out.</param>
     public static PageWords Page(IMagickImage<byte> im, PageWords pg, double k, Func<IMagickImage<byte>, PageWords> read)
@@ -126,19 +134,23 @@ public static class Scan
         if (pg.Words.Count == 0) return Scale(pg, k); var px = new Px(im); int W = px.W, H = px.H; double S = px.S = Mid(pg.Words.Select(w => w.Size)); var floats = new List<Float>();
         // ---- letterhead and footer: a tinted strip, or a long line with artwork beside it ----
         var (top, foot) = Bands(px, pg.Words, S); var all = pg.Words.ToList();
-        if (top > 0) floats.Add(Strip(im, 0, top, 1, pg.Words)); if (foot < H) floats.Add(Strip(im, foot, H, 2, pg.Words));
-        bool Out(double y) => y < top || y > foot; pg.Words.RemoveAll(w => Out(w.CY)); if (pg.Words.Count == 0) { pg.Floats = floats; return Scale(pg, k); }
+        if (top > 0) Small(px, im, pg, 0, top, read); if (foot < H) Small(px, im, pg, foot, H, read);
+        bool Out(double y) => y < top || y > foot; var headText = top > 0 ? Blocks(px, pg, w => w.CY < top) : []; var footText = foot < H ? Blocks(px, pg, w => w.CY > foot) : []; var pen = new bool[W * H];
+        void Strips() { if (top > 0) floats.AddRange(Live(px, im, 0, top, 1, headText, pen, S)); if (foot < H) floats.AddRange(Live(px, im, foot, H, 2, footText, pen, S)); }
+        pg.Words.RemoveAll(w => Out(w.CY)); if (pg.Words.Count == 0) { Strips(); pg.Floats = floats; return Scale(pg, k); }
         for (int y = 0; y < H; y++) if (Out(y)) { Array.Clear(px.Ink, y * W, W); Array.Clear(px.Hue, y * W, W); Array.Clear(px.Soft, y * W, W); }
         S = px.S = Mid(pg.Words.Select(w => w.Size));
 
         // ---- pen: coloured strokes that are not coloured print ----
         bool Dyed(Word w) => px.Count(px.Hue, w.X, w.Y, w.R, w.B) > .55 * Math.Max(1, px.Count(px.Ink, w.X, w.Y, w.R, w.B)); var typed = Layout.Lines(pg.Words).Where(l => { int n = l.Words.Sum(w => w.Text.Length); return n > 5 && l.Words.Where(w => w.Conf >= 85 && Dyed(w)).Sum(w => w.Text.Length) > n * .6; }).SelectMany(l => l.Words).ToHashSet();
-        var print = pg.Words.Where(w => typed.Contains(w) || w.Conf >= 94 && w.Text.Count(char.IsLetter) >= 3 && px.Count(px.Hue, w.X, w.Y, w.R, w.B) > .55 * Math.Max(1, px.Count(px.Ink, w.X, w.Y, w.R, w.B))).ToList(); var pen = new bool[W * H]; bool pens = print.Count < pg.Words.Count * .3;
+        var print = pg.Words.Where(w => typed.Contains(w) || w.Conf >= 94 && w.Text.Count(char.IsLetter) >= 3 && px.Count(px.Hue, w.X, w.Y, w.R, w.B) > .55 * Math.Max(1, px.Count(px.Ink, w.X, w.Y, w.R, w.B))).ToList(); bool pens = print.Count < pg.Words.Count * .3;
         if (pens) { Array.Copy(px.Hue, pen, pen.Length); foreach (var w in print) { double e = Math.Max(S * .4, (w.B - w.Y) * .35); Clear(pen, W, H, w.X - e, w.Y - e, w.R + e, w.B + e); }
             int far = (int)(S * 6); for (int y = 0; y < H; y++) for (int x = 0, s = -1; x <= W; x++) if (x < W && pen[y * W + x]) { if (s < 0) s = x; } else if (s >= 0) { if (x - s > far) for (int d = -2; d <= 2; d++) if (y + d >= 0 && y + d < H) Array.Clear(pen, (y + d) * W + s, x - s); s = -1; } Grow(px, pen, S); }
         var solid = pens ? Solid(pen, W, H, Math.Max(4, (int)(S * .3))) : null; var strokes = pens ? px.Groups(pen, Math.Max(3, (int)(S * .7))).Where(g => px.Count(solid, g.X0, g.Y0, g.X1, g.Y1) < g.N * .06 && g.X1 - g.X0 >= S * 1.2 && g.Y1 - g.Y0 >= S * .8 && g.N >= S * S * .3 && g.N < (g.X1 - g.X0) * (g.Y1 - g.Y0) * .6 && !(g.X1 - g.X0 > S * 8 && g.Y1 - g.Y0 < S * 1.6 && pg.Words.Any(w => w.Conf > 80 && w.CY > g.Y0 && w.CY < g.Y1 && w.X < g.X1 && w.R > g.X0 && w.Text.Length > 2))).ToList() : [];
         // small marks beside a stroke, such as the last figures of a written date, belong to it
         if (strokes.Count > 0) foreach (var g in px.Groups(pen, Math.Max(3, (int)(S * .4)))) if (g.N >= S * S * .015) for (int i = 0; i < strokes.Count; i++) { var t = strokes[i]; if (g.X0 >= t.X0 && g.X1 <= t.X1 && g.Y0 >= t.Y0 && g.Y1 <= t.Y1) break; if (g.X0 - t.X1 < S * 1.2 && t.X0 - g.X1 < S * 1.2 && Math.Min(g.Y1, t.Y1) - Math.Max(g.Y0, t.Y0) > (g.Y1 - g.Y0) * .5) { strokes[i] = (Math.Min(g.X0, t.X0), Math.Min(g.Y0, t.Y0), Math.Max(g.X1, t.X1), Math.Max(g.Y1, t.Y1), g.N + t.N); break; } }
+        for (int i = 0; i < strokes.Count; i++) if (foot < H && strokes[i].Y1 >= foot - 6) strokes[i] = Down(px, pen, strokes[i], foot, S);
+        var mine = new bool[W * H]; foreach (var g in strokes) for (int y = g.Y0; y < g.Y1; y++) for (int x = g.X0; x < g.X1; x++) mine[y * W + x] = pen[y * W + x]; pen = mine; Strips();
         var keep = new bool[W * H];
         foreach (var g in strokes) { floats.Add(Pen(px, pen, g)); }
         foreach (var g in strokes) for (int y = Math.Max(2, g.Y0); y < Math.Min(H - 2, g.Y1); y++) for (int x = Math.Max(2, g.X0); x < Math.Min(W - 2, g.X1); x++) if (pen[y * W + x]) for (int d = -2; d <= 2; d++) for (int e = -2; e <= 2; e++) { int i = (y + d) * W + x + e; if (px.Chroma(i) > 22) keep[i] = true; }
@@ -161,7 +173,7 @@ public static class Scan
                 foreach (var m in missed) { foreach (var i in m.Px) { int j = (to + i / W - m.Y0) * W + i % W; part[j * 3] = px.C[i * 3]; part[j * 3 + 1] = px.C[i * 3 + 1]; part[j * 3 + 2] = px.C[i * 3 + 2]; } from.Add((to, m.Y0, m.Y1 - m.Y0)); to += m.Y1 - m.Y0 + pad * 2; }
                 using var some = new MagickImage(part, new MagickReadSettings { Width = (uint)W, Height = (uint)tall, Depth = 8, Format = MagickFormat.Rgb }); p2 = read(some); foreach (var w in p2.Words) { var c = from.MinBy(c => Math.Abs(c.At + c.N / 2.0 - w.CY)); w.Y += c.A - c.At; w.B += c.A - c.At; }
             }
-            p2.Words.RemoveAll(w => Out(w.CY)); var found = p2.Words.Where(w => missed.Any(m => w.CY > m.Y0 && w.CY < m.Y1 && w.X < m.X1 && w.R > m.X0)).ToList(); int before = hit.Sum(l => l.Words.Count); if (p2.Words.Count - found.Count > before * .6 || hit.Count == 0) { var gone = hit.SelectMany(l => l.Words).ToHashSet(); gone.RemoveWhere(w => !strokes.Any(g => g.X0 < w.X + (w.R - w.X) * .4 && g.X1 > w.X && g.Y0 < w.CY && g.Y1 > w.CY) && w.Text.Any(char.IsLetter) && !p2.Words.Any(q => Math.Abs(q.CY - w.CY) < S * .6 && Math.Min(q.R, w.R) - Math.Max(q.X, w.X) > (w.R - w.X) * .2)); foreach (var n in p2.Words) { var o = gone.FirstOrDefault(w => w.Text.Length == n.Text.Length && w.Text != n.Text && Math.Abs(w.X - n.X) < S * .6 && Math.Abs(w.R - n.R) < S * .6 && Math.Abs(w.CY - n.CY) < S * .5); if (o != null && o.Conf >= 90 && n.Conf - o.Conf < 5) n.Text = o.Text; } pg.Words = [.. pg.Words.Where(w => !gone.Contains(w)), .. p2.Words.Where(w => !found.Contains(w) || w.Conf >= 80 && w.Text.Any(char.IsLetterOrDigit))]; pg.Words.RemoveAll(w => !found.Contains(w) && strokes.Any(g => (w.X + w.R) / 2 > g.X0 && (w.X + w.R) / 2 < g.X1 && w.CY > g.Y0 && w.CY < g.Y1) && (w.Conf < 80 && w.Text.Count(char.IsLetterOrDigit) < 4 || w.Text.Count(char.IsLetterOrDigit) < 3 && w.Text.Contains('.'))); foreach (var w in pg.Words) if (strokes.Any(g => g.X0 < w.R && g.X1 > w.X && g.Y0 < w.B && g.Y1 > w.Y)) w.Text = Mend(w.Text); }
+            p2.Words.RemoveAll(w => Out(w.CY)); var found = p2.Words.Where(w => missed.Any(m => w.CY > m.Y0 && w.CY < m.Y1 && w.X < m.X1 && w.R > m.X0)).ToList(); int before = hit.Sum(l => l.Words.Count); if (p2.Words.Count - found.Count > before * .6 || hit.Count == 0) { var gone = hit.SelectMany(l => l.Words).ToHashSet(); gone.RemoveWhere(w => !strokes.Any(g => g.X0 < w.X + (w.R - w.X) * .4 && g.X1 > w.X && g.Y0 < w.CY && g.Y1 > w.CY) && w.Text.Any(char.IsLetter) && !p2.Words.Any(q => Math.Abs(q.CY - w.CY) < S * .6 && Math.Min(q.R, w.R) - Math.Max(q.X, w.X) > (w.R - w.X) * .2)); foreach (var n in p2.Words) { var o = gone.FirstOrDefault(w => w.Text.Length == n.Text.Length && w.Text != n.Text && Math.Abs(w.X - n.X) < S * .6 && Math.Abs(w.R - n.R) < S * .6 && Math.Abs(w.CY - n.CY) < S * .5); if (o != null && o.Conf >= 90 && n.Conf - o.Conf < 5) n.Text = o.Text; } pg.Words = [.. pg.Words.Where(w => !gone.Contains(w)), .. p2.Words.Where(w => !found.Contains(w) || w.Conf >= 80 && w.Text.Any(char.IsLetterOrDigit))]; pg.Words.RemoveAll(w => !found.Contains(w) && strokes.Any(g => (w.X + w.R) / 2 > g.X0 && (w.X + w.R) / 2 < g.X1 && w.CY > g.Y0 && w.CY < g.Y1) && (w.Conf < 80 && w.Text.Count(char.IsLetterOrDigit) < 4 || w.Text.Count(char.IsLetterOrDigit) < 3 && w.Text.Contains('.'))); foreach (var w in pg.Words) if (strokes.Any(g => g.X0 < w.R && g.X1 > w.X && g.Y0 < w.B && g.Y1 > w.Y)) { w.Text = Mend(w.Text); w.Shaky = true; } }
         }
         foreach (var l in Layout.Lines(pg.Words)) for (int i = 0; i < l.Words.Count; i++)
             {   // specks of dirt read as full stops, and commas read as points in amounts such as 40,000/=
@@ -174,7 +186,7 @@ public static class Scan
         {
             double w = g.X1 - g.X0, h = g.Y1 - g.Y0; if (h < S * 2.4 || w < S * 2.4 || g.N < S * S * 1.6 || ((g.X1 < bx0 || g.X0 > bx1) && h < S * 6) || g.X0 < 4 && w < S * 4 || g.X1 > W - 4 && w < S * 4) continue;
             var inside = pg.Words.Where(q => (q.X + q.R) / 2 > g.X0 && (q.X + q.R) / 2 < g.X1 && q.CY > g.Y0 && q.CY < g.Y1).ToList(); if (inside.Count(q => q.Conf >= 85 && q.Text.Length > 2) > Math.Max(2, w * h / (S * S * 90))) continue;   // a frame or table around text
-            pg.Words.RemoveAll(q => inside.Contains(q) && (q.Conf < 85 || q.Size < S * .75)); floats.Add(Drawing(im, g));
+            pg.Words.RemoveAll(q => inside.Contains(q) && (q.Conf < 85 || q.Size < S * .75)); floats.Add(Drawing(px, im, g));
         }
         Lines(px, S); pg.Floats = floats; if (pg.Words.Count > 0) Style(px, pg, under, S); pg.Dark = px.Dark; pg.Shade = (x0, y0, x1, y1) => px.Tint(x0 / k, y0 / k, x1 / k, y1 / k); return Scale(pg, k);
     }
@@ -204,7 +216,7 @@ public static class Scan
     static void Clear(bool[] m, int W, int H, double x0, double y0, double x1, double y1) { int a = Math.Max(0, (int)x0), n = Math.Min(W, (int)x1 + 1) - a; if (n > 0) for (int y = Math.Max(0, (int)y0); y < Math.Min(H, y1); y++) Array.Clear(m, y * W + a, n); }
     static PageWords Scale(PageWords p, double k)
     {
-        foreach (var w in p.Words) { w.X *= k; w.R *= k; w.Y *= k; w.B *= k; w.Base *= k; if (w.Font == null) w.Size *= k; } foreach (var f in p.Floats) { f.X *= k; f.Y *= k; f.W *= k; f.H *= k; }
+        foreach (var w in p.Words) { w.X *= k; w.R *= k; w.Y *= k; w.B *= k; w.Base *= k; if (w.Font == null) w.Size *= k; } foreach (var f in p.Floats) { if (f.Words != null) foreach (var w in f.Words) { w.X *= k; w.R *= k; w.Y *= k; w.B *= k; w.Base *= k; if (w.Font == null) w.Size *= k; } f.X *= k; f.Y *= k; f.W *= k; f.H *= k; }
         p.Width *= k; p.Height *= k; p.Exact = true; return p;
     }
 
@@ -226,22 +238,98 @@ public static class Scan
         if (top > 0) { int e = top; for (int y = top; y < Math.Min(H, top + S * 1.6); y++) { bool any = px.Count(px.Ink, 0, y, W, y + 1) > 3; if (!any) { e = y; break; } if (y + 1 >= top + S * 1.6) e = top; } if (e > top && !words.Any(w => w.Y > top - S * .2 && w.Y < e && w.CY > top)) top = e; }
         return (top, foot);
     }
-    static Float Strip(IMagickImage<byte> im, int a, int b, int band, List<Word> words)
-    {
-        using var c = im.Clone(); c.Crop(new MagickGeometry(0, a, im.Width, (uint)(b - a))); c.ResetPage(); c.Quality = 88; return new Float { Data = c.ToByteArray(MagickFormat.Jpeg), X = 0, Y = a, W = im.Width, H = b - a, Band = band, Alt = string.Join(" ", Layout.Lines(words.Where(w => w.CY > a && w.CY < b)).Select(l => l.Text)) };
-    }
+    /// <summary>A signature or handwriting as an outline, in the colour of the ink.</summary>
     static Float Pen(Px px, bool[] pen, (int X0, int Y0, int X1, int Y1, int N) g)
     {
-        int x0 = Math.Max(0, g.X0 - 2), y0 = Math.Max(0, g.Y0 - 2), w = Math.Min(px.W, g.X1 + 2) - x0, h = Math.Min(px.H, g.Y1 + 2) - y0; var o = new byte[w * h * 4];
+        int x0 = Math.Max(0, g.X0 - 2), y0 = Math.Max(0, g.Y0 - 2), w = Math.Min(px.W, g.X1 + 2) - x0, h = Math.Min(px.H, g.Y1 + 2) - y0; var f = new float[(w + 2) * (h + 2)]; var ink = new List<(int L, int I)>();
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
             {
-                int i = (y + y0) * px.W + x + x0, j = (y * w + x) * 4; bool near = pen[i]; for (int d = -1; d <= 1 && !near; d++) for (int e = -1; e <= 1 && !near; e++) { int q = i + d * px.W + e; near = q >= 0 && q < pen.Length && pen[q]; } if (!near || px.Chroma(i) < 14) continue;
-                int lo = Math.Min(px.C[i * 3], Math.Min(px.C[i * 3 + 1], px.C[i * 3 + 2])); double a = Math.Clamp((250 - lo) / 170.0, 0, 1); for (int c = 0; c < 3; c++) o[j + 2 - c] = (byte)Math.Clamp((px.C[i * 3 + c] - 255 * (1 - a)) / Math.Max(.05, a), 0, 255); o[j + 3] = (byte)(a * 255);
+                int i = (y + y0) * px.W + x + x0; bool near = pen[i]; for (int d = -1; d <= 1 && !near; d++) for (int e = -1; e <= 1 && !near; e++) { int q = i + d * px.W + e; near = q >= 0 && q < pen.Length && pen[q]; } if (!near || px.Chroma(i) < 14) continue;
+                int lo = Math.Min(px.C[i * 3], Math.Min(px.C[i * 3 + 1], px.C[i * 3 + 2])); f[(y + 1) * (w + 2) + x + 1] = (float)Math.Clamp((250 - lo) / 170.0, 0, 1); ink.Add((px.C[i * 3] + px.C[i * 3 + 1] + px.C[i * 3 + 2], i));
             }
-        return new Float { Data = Png(o, w, h), X = x0, Y = y0, W = w, H = h, Alt = "Handwriting" };
+        ink.Sort(); var dark = ink.Take(Math.Max(1, ink.Count * 55 / 100)).OrderByDescending(q => px.Chroma(q.I)).Take(Math.Max(1, ink.Count / 4)).ToList(); int M(int c) => dark.Count == 0 ? 0 : (int)dark.Average(q => px.C[q.I * 3 + c]);
+        return new Float { Layers = [new Shapes.Layer { Color = $"{M(0):X2}{M(1):X2}{M(2):X2}", Rings = Shapes.Rings(f, w + 2, h + 2, .3f, .3) }], Wide = w * 10, Tall = h * 10, X = x0, Y = y0, W = w, H = h, Alt = "Handwriting" };
     }
-    static byte[] Png(byte[] bgra, int w, int h) { using var b = new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Unpremul)); System.Runtime.InteropServices.Marshal.Copy(bgra, 0, b.GetPixels(), bgra.Length); using var d = b.Encode(SKEncodedImageFormat.Png, 100); return d.ToArray(); }
-    static Float Drawing(IMagickImage<byte> im, (int X0, int Y0, int X1, int Y1, int N) g) { using var c = im.Clone(); c.Crop(new MagickGeometry(g.X0, g.Y0, (uint)(g.X1 - g.X0), (uint)(g.Y1 - g.Y0))); c.ResetPage(); c.Quality = 88; return new Float { Data = c.ToByteArray(MagickFormat.Jpeg), X = g.X0, Y = g.Y0, W = g.X1 - g.X0, H = g.Y1 - g.Y0, Alt = "Picture" }; }
+    /// <summary>Follows a pen stroke into the footer, so that initials that cross the footer line stay in one piece.</summary>
+    static (int X0, int Y0, int X1, int Y1, int N) Down(Px px, bool[] pen, (int X0, int Y0, int X1, int Y1, int N) g, int foot, double S)
+    {
+        int W = px.W, H = px.H; double r = 0, a = 0, b = 0; int n = 0; var q = new Queue<int>(); for (int y = g.Y0; y < g.Y1; y++) for (int x = g.X0; x < g.X1; x++) { int i = y * W + x; if (!pen[i]) continue; r += px.C[i * 3]; a += px.C[i * 3 + 1]; b += px.C[i * 3 + 2]; n++; if (y >= foot - 8) q.Enqueue(i); } if (n == 0) return g; double m = (r + a + b) / 3; double[] v = [r - m, a - m, b - m]; double vl = Math.Sqrt(v.Sum(t => t * t)); if (vl < 1) return g;
+        bool Same(int i) { if (px.Chroma(i) < 18) return false; double t = (px.C[i * 3] + px.C[i * 3 + 1] + px.C[i * 3 + 2]) / 3.0, x = px.C[i * 3] - t, y = px.C[i * 3 + 1] - t, z = px.C[i * 3 + 2] - t; return (x * v[0] + y * v[1] + z * v[2]) / vl / Math.Sqrt(x * x + y * y + z * z + .01) > .75; }
+        while (q.Count > 0) { int i = q.Dequeue(), x = i % W, y = i / W; if (y > g.Y0 + (foot - g.Y0) + S * 5) continue; g = (Math.Min(g.X0, x), g.Y0, Math.Max(g.X1, x + 1), Math.Max(g.Y1, y + 1), g.N + 1); int far = Math.Abs(y - foot) < S * .6 ? 9 : 3; for (int d = -3; d <= far; d++) for (int e = -3; e <= 3; e++) { int c = x + e, u = y + d; if (c < 2 || u < foot - 8 || c > W - 3 || u > H - 3) continue; int j = u * W + c; if (!pen[j] && Same(j)) { pen[j] = true; q.Enqueue(j); } } }
+        // loose strokes of the same ink beside it
+        int l = Math.Max(2, (int)(g.X0 - S)), z = Math.Min(W - 2, (int)(g.X1 + S)), low = (int)Math.Min(H - 2, foot + S * 3.5); for (int y = Math.Max(2, foot - 8); y < low; y++) for (int x = l; x < z; x++) { int i = y * W + x; if (!pen[i] && Same(i)) { pen[i] = true; g = (Math.Min(g.X0, x), g.Y0, Math.Max(g.X1, x + 1), Math.Max(g.Y1, y + 1), g.N + 1); } } return g;
+    }
+    static int[] Rgb(string h) => [Convert.ToInt32(h[..2], 16), Convert.ToInt32(h[2..4], 16), Convert.ToInt32(h[4..], 16)];
+    static byte[] Cut(IMagickImage<byte> im, int x0, int y0, int x1, int y1) { using var c = im.Clone(); c.Crop(new MagickGeometry(x0, y0, (uint)(x1 - x0), (uint)(y1 - y0))); c.ResetPage(); c.Quality = 88; return c.ToByteArray(MagickFormat.Jpeg); }
+    static Float Drawing(Px px, IMagickImage<byte> im, (int X0, int Y0, int X1, int Y1, int N) g)
+    {
+        var f = new Float { X = g.X0, Y = g.Y0, W = g.X1 - g.X0, H = g.Y1 - g.Y0, Wide = (g.X1 - g.X0) * 10, Tall = (g.Y1 - g.Y0) * 10, Alt = "Drawing" }; f.Layers = Shapes.Trace(px.C, px.W, g.X0, g.Y0, g.X1, g.Y1, Paper(px)); if (f.Layers == null || f.Layers.Count == 0) { f.Layers = null; f.Data = Cut(im, g.X0, g.Y0, g.X1, g.Y1); f.Alt = "Picture"; } return f;
+    }
+    static int[] Paper(Px px) => px.Page;
+
+    /// <summary>Very small print, such as the labels of a map, is read again from an enlarged picture.</summary>
+    static void Small(Px px, IMagickImage<byte> im, PageWords pg, int a, int b, Func<IMagickImage<byte>, PageWords> read)
+    {
+        var tiny = pg.Words.Where(w => w.CY > a && w.CY < b && w.Y > 6 && w.B < px.H - 6 && w.Size * pg.Points < 8.6).ToList(); if (tiny.Count < 2) return; double s = Mid(tiny.Select(w => w.Size)); tiny.RemoveAll(w => tiny.Min(q => q == w ? 1e9 : Math.Abs(q.CY - w.CY) + Math.Max(0, Math.Max(q.X - w.R, w.X - q.R))) > s * 14); if (tiny.Count < 2) return;
+        int x0 = (int)Math.Max(0, tiny.Min(w => w.X) - s * 3), x1 = (int)Math.Min(px.W, tiny.Max(w => w.R) + s * 3), y0 = (int)Math.Max(a, tiny.Min(w => w.Y) - s * 3), y1 = (int)Math.Min(b, tiny.Max(w => w.B) + s * 3); double up = Math.Clamp(1500.0 / Math.Max(x1 - x0, y1 - y0), 1, 3.2); if (up < 1.4 || pg.Words.Count(w => !tiny.Contains(w) && w.Size > s * 1.6 && w.Conf >= 90 && w.R > x0 && w.X < x1 && w.B > y0 && w.Y < y1 && w.Text.Length > 3) > 1) return;
+        using var c = im.Clone(); c.Crop(new MagickGeometry(x0, y0, (uint)(x1 - x0), (uint)(y1 - y0))); c.ResetPage(); c.Resize((uint)((x1 - x0) * up), 0); c.BorderColor = MagickColors.White; c.Border(20); var p = read(c); if (p.Words.Sum(w => w.Conf * w.Text.Length) < tiny.Sum(w => w.Conf * w.Text.Length) * .8) return;
+        foreach (var w in p.Words) { w.X = (w.X - 20) / up + x0; w.R = (w.R - 20) / up + x0; w.Y = (w.Y - 20) / up + y0; w.B = (w.B - 20) / up + y0; w.Size /= up; } pg.Words.RemoveAll(w => w.CY > y0 && w.CY < y1 && (w.X + w.R) / 2 > x0 && (w.X + w.R) / 2 < x1); pg.Words.AddRange(p.Words);
+    }
+    /// <summary>The text of a letterhead or footer, in blocks that belong together. Every block gets its own typeface.</summary>
+    static List<List<Word>> Blocks(Px px, PageWords pg, Func<Word, bool> here)
+    {
+        var words = pg.Words.Where(w => here(w) && w.Conf >= (w.Size * pg.Points < 8.6 ? 86 : 80) && w.Y > 1 && w.B < px.H - 1).ToList(); if (words.Count == 0) return []; double S = Mid(words.Select(w => w.Size)); var o = new List<List<Line>>();
+        foreach (var l in Pieces(Layout.Lines(words), S, 1.5).OrderBy(l => l.Y))
+        {
+            if (l.Text.Count(char.IsLetterOrDigit) < 3) continue; var to = o.Where(b => { var p = b[^1]; double d = (l.Y + l.B - p.Y - p.B) / 2, h = Math.Max(p.Size, l.Size); return d > h * .5 && d < h * 1.9 && Math.Min(p.Size, l.Size) > h * .72 && Math.Min(b.Max(q => q.R), l.R) > Math.Max(b.Min(q => q.X), l.X); }).OrderBy(b => Math.Abs(b[^1].X - l.X)).FirstOrDefault(); if (to != null) to.Add(l); else o.Add([l]);
+        }
+        // letters are told from the ground by their own contrast, which also works inside very thick letters
+        foreach (var w in words)
+        {
+            int x0 = Math.Max(0, (int)w.X - 2), x1 = Math.Min(px.W, (int)w.R + 3), y0 = Math.Max(0, (int)w.Y - 2), y1 = Math.Min(px.H, (int)w.B + 3); int Lum(int i) => (px.C[i * 3] * 3 + px.C[i * 3 + 1] * 6 + px.C[i * 3 + 2]) / 10; var v = new List<int>(); for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) v.Add(Lum(y * px.W + x)); if (v.Count < 20) continue; v.Sort(); int dark = v[v.Count / 25], light = v[v.Count * 9 / 10]; if (light - dark < 30) continue; int cut = (int)(dark + (light - dark) * .55); for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) px.Ink[y * px.W + x] = Lum(y * px.W + x) < cut;
+        }
+        // all very small labels share one typeface and size
+        var r = new List<List<Word>>(); double was = px.S; var small = o.Where(b => Mid(b.SelectMany(l => l.Words).Select(w => w.Size)) * pg.Points < 8.6).ToList(); if (small.Count > 1)
+        {
+            var part = new PageWords { Ocr = true, Points = pg.Points, Width = pg.Width, Height = pg.Height, Words = [.. small.SelectMany(b => b).SelectMany(l => l.Words)] }; px.S = Mid(part.Words.Select(w => w.Size)); try { Style(px, part, [], px.S); Dye(px, part.Words); double z = Mid(part.Words.Select(w => w.Size)); string face = part.Words[0].Font; int row = 0; foreach (var b in small) { foreach (var l in b) { foreach (var w in l.Words) { w.Size = z; w.Font = face; w.Bold = w.Italic = false; w.Row = row; w.Base = Mid(l.Words.Select(q => q.Base)); } row++; } r.Add([.. b.SelectMany(l => l.Words)]); o.Remove(b); } } catch (Exception e) { Log.Write(e); }
+        }
+        foreach (var b in o) { var part = new PageWords { Ocr = true, Points = pg.Points, Width = pg.Width, Height = pg.Height, Words = [.. b.SelectMany(l => l.Words)] }; px.S = Mid(part.Words.Select(w => w.Size)); try
+                {   // a letterhead is often bold all over, so boldness is judged by the thickness that the typeface normally has
+                    var copy = part.Words.Select(w => new Word { Text = w.Text, X = w.X, R = w.R, Y = w.Y, B = w.B, Size = w.Size, Conf = w.Conf }).ToList(); Style(px, part, [], px.S); double em = Mid(part.Words.Select(w => w.Size / pg.Points)), stem = part.Usual * px.S / Math.Max(1, em); 
+                    var caps = part.Words.Where(w => w.Text.Any(q => char.IsUpper(q) || char.IsDigit(q))).Select(w => { int n = 0; double h = w.B - w.Y; for (int y = (int)w.Base - 2; y > Math.Max(1, w.Y - h * .05) && px.Count(px.Ink, w.X, y, w.X + h * .4, y + 1) > 0; y--) n++; return Math.Min(n, h * .74); }).Where(n => n > 6).ToList(); bool thick = caps.Count > 0 ? part.Usual * px.S / Math.Max(1, Mid(caps)) > .172 : stem > .118; if (thick && em > 14) { part.Words = copy; part.Trace = []; part.Usual = (caps.Count > 0 ? .13 * Mid(caps) : .088 * em) / px.S; Style(px, part, [], px.S); } if (em * pg.Points < 5.5) foreach (var w in part.Words) w.Bold = w.Italic = false; Dye(px, part.Words); r.Add(part.Words);
+                } catch (Exception e) { Log.Write(e); } } px.S = was; return r;
+    }
+    /// <summary>The real colour of thin letters is in their darkest parts; the rest is the soft edge.</summary>
+    static void Dye(Px px, List<Word> words)
+    {
+        var all = words.Select(w => { var v = new List<(int L, int I)>(); for (int y = Math.Max(0, (int)w.Y); y < Math.Min(px.H, w.B); y++) for (int x = Math.Max(0, (int)w.X); x < Math.Min(px.W, w.R); x++) { int i = y * px.W + x; if (px.Ink[i]) v.Add((px.C[i * 3] * 3 + px.C[i * 3 + 1] * 6 + px.C[i * 3 + 2], i)); } v.Sort(); return v.Take(Math.Max(1, v.Count / 3)).Select(q => q.I).ToList(); }).ToList();
+        int[] Mean(IEnumerable<int> at) { var l = at.ToList(); return l.Count == 0 ? [0, 0, 0] : [(int)l.Average(i => px.C[i * 3]), (int)l.Average(i => px.C[i * 3 + 1]), (int)l.Average(i => px.C[i * 3 + 2])]; } var main = Mean(all.SelectMany(l => l));
+        for (int i = 0; i < words.Count; i++) { var c = Mean(all[i]); if (all[i].Count < 12 || Enumerable.Range(0, 3).Max(k => Math.Abs(c[k] - main[k])) < 60) c = main; words[i].Color = c.Max() < 95 && c.Max() - c.Min() < 30 ? null : $"{c[0]:X2}{c[1]:X2}{c[2]:X2}"; }
+    }
+    /// <summary>A letterhead or footer in parts that can be edited: the coloured ground, the drawings and the text.</summary>
+    static List<Float> Live(Px px, IMagickImage<byte> im, int a, int b, int band, List<List<Word>> text, bool[] pen, double S)
+    {
+        int W = px.W; var o = new List<Float>(); var paper = Paper(px); var tint = px.Tint(0, a, W, b); var ground = tint == null ? paper : Rgb(tint); int gx0 = 0, gx1 = W, gy0 = a, gy1 = b; bool Near(int i, int[] q, int far) => Math.Abs(px.C[i * 3] - q[0]) < far && Math.Abs(px.C[i * 3 + 1] - q[1]) < far && Math.Abs(px.C[i * 3 + 2] - q[2]) < far;
+        if (tint != null)
+        {   // where the coloured ground begins and ends
+            bool Col(int x) { int n = 0; for (int y = a; y < b; y++) if (Near(y * W + x, ground, 14)) n++; return n > (b - a) * .3; } bool Row(int y) { int n = 0; for (int x = 0; x < W; x++) if (Near(y * W + x, ground, 14)) n++; return n > W * .25; }
+            while (gx0 < W / 2 && !Col(gx0)) gx0++; while (gx1 > W / 2 && !Col(gx1 - 1)) gx1--; while (gy0 < b - 2 && !Row(gy0)) gy0++; while (gy1 > gy0 + 2 && !Row(gy1 - 1)) gy1--; if (gx0 < S * .4) gx0 = 0; if (gx1 > W - S * .4) gx1 = W; if (gy0 < S * .4) gy0 = 0; o.Add(new Float { Fill = tint, X = gx0, Y = gy0, W = gx1 - gx0, H = gy1 - gy0, Band = band, Alt = "Background" });
+        }
+        var skip = new bool[W * px.H]; for (int y = Math.Max(1, a); y < Math.Min(px.H - 1, b); y++) for (int x = 1; x < W - 1; x++) if (pen[y * W + x]) for (int d = -1; d <= 1; d++) for (int e = -1; e <= 1; e++) skip[(y + d) * W + x + e] = true;
+        foreach (var w in text.SelectMany(t => t)) { double h = w.B - w.Y; for (int y = Math.Max(0, (int)(w.Y - h * .06)); y < Math.Min(px.H, w.B + h * .1); y++) for (int x = Math.Max(0, (int)(w.X - h * .12)); x < Math.Min(W, w.R + h * .12); x++) skip[y * W + x] = true; }
+        var m = new bool[W * px.H]; for (int y = a; y < b; y++) for (int x = 0; x < W; x++) { int i = y * W + x; if (skip[i]) continue; bool inside = y >= gy0 && y < gy1 && x >= gx0 && x < gx1; if (inside ? !Near(i, ground, 30) && (tint == null || !Near(i, paper, 12)) : !Near(i, paper, 34) && (tint == null || !Near(i, ground, 30))) m[i] = true; }
+        foreach (var g in px.Groups(m, Math.Max(4, (int)(S * .55))))
+        {
+            int y0 = Math.Max(a, g.Y0), y1 = Math.Min(b, g.Y1); if (g.N < S * S * .25 || y1 - y0 < 2) continue; var f = new Float { X = g.X0, Y = y0, W = g.X1 - g.X0, H = y1 - y0, Wide = (g.X1 - g.X0) * 10, Tall = (y1 - y0) * 10, Band = band, Alt = "Drawing" }; int mid = (y0 + y1) / 2; var under = tint != null && mid >= gy0 && mid < gy1 ? ground : paper;
+            f.Layers = Shapes.Trace(px.C, W, g.X0, y0, g.X1, y1, under, i => !m[i]); if (f.Layers == null) { f.Data = Cut(im, g.X0, y0, g.X1, y1); f.Alt = "Picture"; } else if (f.Layers.Count == 0) continue; o.Add(f);
+        }
+        // thin letters and lines look paler than the ink they were printed with: they take the full colour of the same hue
+        var inks = text.SelectMany(t => t).Where(w => w.Color != null).Select(w => w.Color).Concat(o.Where(f => f.Layers != null).SelectMany(f => f.Layers).Select(l => l.Color)).Distinct().Select(Rgb).ToList(); double Deep(int[] c) => Math.Sqrt(c.Select((v, i) => (double)(ground[i] - v) * (ground[i] - v)).Sum());
+        string Full(string h) { if (h == null) return null; var c = Rgb(h); if (c.Max() - c.Min() < 22) return Deep(c) < 200 ? "505050" : h; double d = Deep(c); var best = inks.Where(q => q.Max() - q.Min() >= 22 && Deep(q) > d && Enumerable.Range(0, 3).Sum(i => (double)(ground[i] - c[i]) * (ground[i] - q[i])) / d / Deep(q) > .95).MaxBy(Deep); return best == null ? h : $"{best[0]:X2}{best[1]:X2}{best[2]:X2}"; }
+        foreach (var w in text.SelectMany(t => t)) w.Color = Full(w.Color); foreach (var f in o.Where(f => f.Layers?.Count == 1)) f.Layers[0].Color = Full(f.Layers[0].Color);
+        foreach (var t in text) { double x = t.Min(w => w.X), y = t.Min(w => w.Y); o.Add(new Float { Words = t, X = x, Y = y, W = t.Max(w => w.R) - x, H = t.Max(w => w.B) - y, Band = band, Alt = string.Join(" ", t.Select(w => w.Text)) }); }
+        return o;
+    }
 
     static List<(int X0, int X1, int Y0, int Y1)> Underlines(Px px, List<Word> words, double S)
     {
@@ -258,9 +346,17 @@ public static class Scan
     /// <summary>Specks of dust read as accents, and underlines read as part of the text.</summary>
     internal static string Neat(string s)
     {
+        if (s is "P.0" or "P.0." or "P0" or "P.O" or "PO") return s.Replace('0', 'O');
         if (s.Any(c => c > 0xBF && c < 0x250) && Plain(s) is var bare && Common.Contains(bare.Trim('.', ',', ';', ':').ToLowerInvariant())) s = bare; if (s.Contains('_') && s.Any(char.IsLetterOrDigit)) s = Regex.Replace(s, @"(?<=[\]\)=,;:])_+|_+(?=[\[\(])", " ").Trim(); return s;
     }
     /// <summary>A word that a pen stroke crossed often has a stray mark in it.</summary>
+    internal static void Agree(List<PageWords> pages)
+    {   // a name under a signature is compared with the same name elsewhere, when one letter differs
+        var all = pages.SelectMany(p => p.Words).ToList(); foreach (var w in all.Where(w => w.Shaky && w.Conf < 97 && w.Text.Length >= 5 && w.Text.All(char.IsLetter)))
+        {
+            string a = w.Text.ToLowerInvariant(); if (all.Any(q => q != w && !q.Shaky && q.Text.Equals(w.Text, StringComparison.OrdinalIgnoreCase))) continue; var o = all.Where(q => q != w && q.Text.Length == a.Length && q.Conf > w.Conf && q.Text.All(char.IsLetter) && q.Text.ToLowerInvariant().Zip(a).Count(z => z.First != z.Second) == 1).MaxBy(q => q.Conf); o ??= all.Where(q => q != w && q.Text.Length == a.Length && w.Conf - q.Conf < 8 && q.Text.All(char.IsUpper) && !w.Text.All(char.IsUpper) && q.Text.ToLowerInvariant().Zip(a).Count(z => z.First != z.Second) == 1).FirstOrDefault(); if (o == null) continue; w.Text = new string([.. o.Text.Select((c, i) => char.IsUpper(w.Text[i]) ? char.ToUpperInvariant(c) : char.ToLowerInvariant(c))]);
+        }
+    }
     static string Mend(string s) { s = Plain(s); if (s.Length > 3) { s = s.TrimStart('.', ',', '-', '_', '\''); s = Regex.Replace(s, @"(?<=\p{Ll})[-~](?=\p{Lu})", " "); } return s; }
     static readonly HashSet<string> Common = [.. "a an and any are as at be been but by can do for from had has have he her his how i if in is it its may me my no not of on one or our out she so than that the their them then there these they this to under up us was we were what when which who will with would you your shall should such".Split(' ')];
     static string Plain(string s) { var d = s.Normalize(System.Text.NormalizationForm.FormD); return new([.. d.Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)]); }
@@ -288,7 +384,7 @@ public static class Scan
             }
         }
         // ---- bold: strokes clearly thicker than most of the page, and usually for a whole line or phrase ----
-        var letters = stroke.Where(x => x.Key.Text.Count(char.IsLetterOrDigit) >= 3).ToList(); double usual = letters.Count > 0 ? Mid(letters.SelectMany(x => Enumerable.Repeat(x.Value, x.Key.Text.Length))) : 0; pg.Trace = stroke.ToDictionary(x => x.Key, x => usual > 0 ? x.Value / usual : 1); double Thick(Word w) => pg.Trace.TryGetValue(w, out var v) ? v : 1;
+        var letters = stroke.Where(x => x.Key.Text.Count(char.IsLetterOrDigit) >= 3).ToList(); double usual = letters.Count > 0 ? Mid(letters.SelectMany(x => Enumerable.Repeat(x.Value, x.Key.Text.Length))) : 0; if (pg.Usual > 0) usual = pg.Usual; else pg.Usual = usual; pg.Trace = stroke.ToDictionary(x => x.Key, x => usual > 0 ? x.Value / usual : 1); double Thick(Word w) => pg.Trace.TryGetValue(w, out var v) ? v : 1;
         var pieces = Pieces(lines, S); foreach (var l in pieces)
         {
             foreach (var w in l.Words) w.Bold = Thick(w) > (S < 20 ? 1.32 : 1.2); var real = l.Words.Where(w => w.Text.Count(char.IsLetterOrDigit) >= 3).ToList(); double all = real.Sum(w => w.Text.Length); if (all == 0) { if (!Layout.Bullet.IsMatch(l.Text + " ")) foreach (var w in l.Words) w.Bold = Thick(w) > 1.6; continue; } double dark = real.Where(w => w.Bold).Sum(w => w.Text.Length) / all, mean = real.Sum(w => Thick(w) * w.Text.Length) / all;

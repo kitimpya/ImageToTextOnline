@@ -8,10 +8,10 @@ public static class Exact
 
     public static List<Block> Page(PageWords p)
     {
-        var o = new List<Block>(); var sheet = new Sheet { W = p.Width, H = p.Height, Left = 72, Right = 72, Top = 72, Bottom = 36, Floats = p.Floats }; o.Add(sheet); if (p.Words.Count == 0) return o;
+        var o = new List<Block>(); var sheet = new Sheet { W = p.Width, H = p.Height, Left = 72, Right = 72, Top = 72, Bottom = 36, Floats = p.Floats, PageStart = p.PageStart }; foreach (var f in p.Floats.Where(f => f.Words != null)) Live(f, p); o.Add(sheet); if (p.Words.Count == 0) return o;
         if (!p.Ocr) foreach (var b in p.Words.ToList())
             {   // 1st, m2: small raised letters are separate words in a PDF
-                if (b.Text.Length > 4) continue; var a = p.Words.FirstOrDefault(a => a != b && b.Size < a.Size * .85 && b.X - a.R < a.Size * .14 && b.X > a.R - a.Size * .1 && b.Base < a.Base - a.Size * .12 && b.Base > a.Base - a.Size * .7 && a.Raise == 0); if (a != null) { a.Raise = a.Text.Length; a.Text += b.Text; a.R = b.R; p.Words.Remove(b); }
+                if (b.Text.Length > 4) continue; var a = p.Words.FirstOrDefault(a => a != b && b.Size < a.Size * .95 && b.X - a.R < a.Size * .14 && b.X > a.R - a.Size * .1 && b.Base < a.Base - a.Size * .16 && b.Base > a.Base - a.Size * .7 && a.Raise == 0); if (a != null) { a.Raise = a.Text.Length; a.Text += b.Text; a.R = b.R; p.Words.Remove(b); }
             }
         // underlines that a PDF draws as separate lines
         if (!p.Ocr) foreach (var w in p.Words) { double end0 = p.Words.Where(q => Math.Abs(q.Base - w.Base) < 1).Max(q => q.R); var u = p.Rules.Where(r => r.Horizontal && r.To < end0 + w.Size * 2 && r.At > w.Base - .5 && r.At < w.Base + w.Size * .3 && r.From < w.R && r.To > w.X).ToList(); if (u.Count > 0 && u.Sum(r => Math.Min(r.To, w.R) - Math.Max(r.From, w.X)) > (w.R - w.X) * .7) w.Underline = true; }
@@ -29,7 +29,7 @@ public static class Exact
         // the scan is often a little wider than the typeface at that size: a hair of space between the letters keeps the line breaks where they were
         if (p.Stretch is > 1.003 and < 1.05 or < .997 and > .96) foreach (var r in o.OfType<Para>().Where(q => !q.Fitted).SelectMany(q => q.Runs)) r.Spread = (p.Stretch - 1) * r.Size * .46;
         // lines under headings
-        foreach (var r in p.Rules.Where(r => !p.Dark && r.Horizontal && r.To - r.From > Math.Max(S * 8, (R - L) * .35) && !grids.Any(g => r.At > g.Y - 4 && r.At < g.Y + (g.Heights?.Sum() ?? 0) + 4)))
+        foreach (var r in p.Rules.Where(r => !p.Dark && !p.Floats.Any(f => f.Band == 0 && f.Data != null && r.At > f.Y - 4 && r.At < f.Y + f.H + 4) && r.Horizontal && r.To - r.From > Math.Max(S * 8, (R - L) * .35) && !grids.Any(g => r.At > g.Y - 4 && r.At < g.Y + (g.Heights?.Sum() ?? 0) + 4)))
         {
             var par = o.OfType<Para>().Where(q => r.At > q.End - S * .4 && r.At - q.End < S * 2.2).LastOrDefault(); if (par == null || par.Rule != null || par.Runs.All(q => q.Underline)) continue; int i = o.IndexOf(par); double gap = Math.Clamp(r.At - par.End, 0, 30); if (i + 1 < o.Count && o[i + 1] is Para next && next.Top < r.At - 1) continue;
             par.Rule = new[] { 0, -.4, .4, -.8, .8 }.Select(d => p.Shade?.Invoke(r.From + 2, r.At + d, r.To - 2, r.At + d + .3)).Where(q => q != null).MinBy(q => Convert.ToInt32(q[..2], 16) + Convert.ToInt32(q[2..4], 16) + Convert.ToInt32(q[4..], 16)) ?? "auto"; par.RuleGap = gap; if (i + 1 < o.Count) { if (o[i + 1] is Para n) n.Before = Math.Max(0, n.Before - gap - 1.5); else if (o[i + 1] is Table t) t.Before = Math.Max(0, t.Before - gap - 1.5); }
@@ -153,12 +153,46 @@ public static class Exact
         }
         double want = lo > hi ? hi : Math.Clamp(usual, lo, hi), step = Math.Round(want * 20) / 20; if (step < lo && step + .05 <= hi) step += .05; if (step > hi + .001) step -= .05; if (Math.Abs(step) > .35) return; foreach (var r in para.Runs) r.Spread = step; para.Fitted = true;
     }
+    /// <summary>Lines that come back at the top or bottom of the pages, and page numbers, belong in the header and footer of Word.</summary>
+    public static List<PageWords> Running(List<PageWords> pages)
+    {
+        var use = pages.Where(p => p.Words.Count > 0).ToList(); if (use.Count < 2) return pages; string Key(string s, int page) => System.Text.RegularExpressions.Regex.Replace(s.ToLowerInvariant(), @"\d+", m => "#").Trim();
+        foreach (int band in new[] { 1, 2 })
+        {
+            var at = new Dictionary<PageWords, List<Line>>(); foreach (var p in use) { double body = Mid(p.Words.Select(w => w.Size)); if (p.Floats.Any(f => f.Band == band)) continue; at[p] = [.. Scan.Pieces(Layout.Lines(p.Words), body, 1.5).Where(l => band == 1 ? l.B < p.Height * .12 : l.Y > p.Height * .88).Where(l => l.Size < body * 1.2)]; }
+            var moved = new List<(PageWords P, Line L, string Key)>(); foreach (var (p, ls) in at) foreach (var l in ls)
+                {
+                    int same = at.Count(q => q.Key != p && q.Value.Any(o => Math.Abs((band == 1 ? o.Y : q.Key.Height - o.B) - (band == 1 ? l.Y : p.Height - l.B)) < 7 && Math.Abs(o.Size - l.Size) < l.Size * .25 && Key(o.Text, 0) == Key(l.Text, 0))); if (same + 1 < Math.Max(2, at.Count * .4)) continue; moved.Add((p, l, Key(l.Text, 0)));
+                }
+            // a number that grows by one from page to page is the page number
+            int off = int.MinValue; var nums = moved.SelectMany(m => m.L.Words.SelectMany(w => System.Text.RegularExpressions.Regex.Matches(w.Text, @"\d+").Where(x => x.Length < 5).Select(x => int.Parse(x.Value) - pages.IndexOf(m.P)))).GroupBy(x => x).OrderByDescending(g => g.Count()).FirstOrDefault(); if (nums != null && nums.Count() >= 2 && nums.Count() >= moved.Select(m => m.P).Distinct().Count() * .6) off = nums.Key;
+            // apart from the page number, the words must be exactly the same: anything else is text of the page itself
+            string Mask(PageWords p, string s) => off == int.MinValue ? s : System.Text.RegularExpressions.Regex.Replace(s, $@"(?<!\d){pages.IndexOf(p) + off}(?!\d)", "#"); moved = [.. moved.Where(m => moved.Any(o => o.P != m.P && Mask(o.P, o.L.Text) == Mask(m.P, m.L.Text)))];
+            foreach (var g in moved.GroupBy(m => m.P))
+            {
+                var p = g.Key; string no = off == int.MinValue ? null : (pages.IndexOf(p) + off).ToString(); var blocks = new List<List<Line>>(); foreach (var m in g.OrderBy(m => m.L.Y)) { var to = blocks.FirstOrDefault(b => m.L.Y - b[^1].B < m.L.Size && m.L.Y > b[^1].Y + 2 && Math.Abs(b[0].X - m.L.X) < 3); if (to != null) to.Add(m.L); else blocks.Add([m.L]); }
+                foreach (var b in blocks) { int row = 0; foreach (var l in b) { foreach (var w in l.Words) { w.Row = row; if (w.Base == 0) w.Base = w.B - w.Size * .2; if (no != null && System.Text.RegularExpressions.Regex.IsMatch(w.Text, $@"(?<!\d){no}(?!\d)")) w.PageNumber = no; } row++; } var ws = b.SelectMany(l => l.Words).ToList(); p.Words.RemoveAll(ws.Contains); p.Floats.Add(new Float { Words = ws, Band = band, X = ws.Min(w => w.X), Y = ws.Min(w => w.Y), W = ws.Max(w => w.R) - ws.Min(w => w.X), H = ws.Max(w => w.B) - ws.Min(w => w.Y), Alt = string.Join(" ", ws.Select(w => w.Text)) }); }
+                p.PageStart = off;
+            }
+        }
+        return pages;
+    }
+    /// <summary>The live text of a letterhead, line by line.</summary>
+    static void Live(Float f, PageWords p)
+    {
+        var lines = f.Words.GroupBy(w => w.Row).Select(g => new Line { Words = [.. g.OrderBy(w => w.X)] }).OrderBy(Base).ToList(); if (lines.Count == 0) return; f.Lines = []; double x = lines.Min(l => l.X), pitch = lines.Count > 1 ? (Base(lines[^1]) - Base(lines[0])) / (lines.Count - 1) : 0; double first = 0, at = 0;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var l = lines[i]; double size = l.Words.Max(w => w.Size), lead = i > 0 ? Base(l) - at : Math.Max(size * 1.15, pitch); if (i == 0) first = Base(l) - lead * .8; at = Base(l); var q = new Para { Exact = true, LineHeight = Math.Max(size * .8, lead), Indent = l.X - x > 1.5 ? l.X - x : 0 }; for (int n = 0; n < l.Words.Count; n++) { var w = l.Words[n]; string lead0 = n > 0 ? " " : ""; int cut = w.PageNumber == null ? -1 : w.Text.IndexOf(w.PageNumber); if (cut < 0) { Add(q, w, lead0 + w.Text, false); continue; } if (lead0 + w.Text[..cut] != "") Add(q, w, lead0 + w.Text[..cut], false); q.Runs.Add(new TextRun { Text = w.PageNumber, PageNumber = true, Bold = w.Bold, Italic = w.Italic, Color = w.Color, Font = w.Font, Size = Math.Round(w.Size * 2) / 2 }); if (cut + w.PageNumber.Length < w.Text.Length) q.Runs.Add(new TextRun { Text = w.Text[(cut + w.PageNumber.Length)..], Bold = w.Bold, Italic = w.Italic, Color = w.Color, Font = w.Font, Size = Math.Round(w.Size * 2) / 2 }); } q.Text = string.Concat(q.Runs.Select(r => r.Text)); f.Lines.Add(q);
+        }
+        double wide = lines.Max(l => l.R) - x; f.X = x; f.Y = first; f.W = Math.Min(p.Width - x, wide * 1.12 + 8); f.H = f.Lines.Sum(q => q.LineHeight) + 3;
+    }
     static void Add(Para p, Word w, string s, bool super)
     {
-        double size = Math.Round(w.Size * 2) / 2; var r = p.Runs.Count > 0 ? p.Runs[^1] : null; bool same = r != null && r.Bold == w.Bold && r.Italic == w.Italic && r.Color == w.Color && r.Font == w.Font && r.Caps == w.Caps && r.Super == super && Math.Abs(r.Size - size) < 1;
+        double size = Math.Round(w.Size * 2) / 2; var r = p.Runs.Count > 0 ? p.Runs[^1] : null; bool same = r != null && r.PageNumber == false && r.Bold == w.Bold && r.Italic == w.Italic && r.Color == w.Color && r.Font == w.Font && r.Caps == w.Caps && r.Super == super && Math.Abs(r.Size - size) < 1;
         if (same && r.Underline == w.Underline) { r.Text += s; return; }
         // the space between two looks belongs to the plain one
-        if (r != null && s.Length > 1 && s[0] is ' ' or '\t' && r != null) { if (r.Super && !w.Underline && !super) { } else if (r.Underline || w.Underline) { if (!r.Underline) r.Text += s[0]; else if (w.Underline) { r.Text += s[0]; } else { p.Runs.Add(new TextRun { Text = s, Bold = w.Bold, Italic = w.Italic, Color = w.Color, Font = w.Font, Size = size, Caps = w.Caps, Super = super }); return; } s = s[1..]; } else { r.Text += s[0]; s = s[1..]; } }
+        if (r != null && s.Length > 1 && s[0] is ' ' or '\t' && r != null) { if (r.PageNumber || r.Super && !w.Underline && !super) { } else if (r.Underline || w.Underline) { if (!r.Underline) r.Text += s[0]; else if (w.Underline) { r.Text += s[0]; } else { p.Runs.Add(new TextRun { Text = s, Bold = w.Bold, Italic = w.Italic, Color = w.Color, Font = w.Font, Size = size, Caps = w.Caps, Super = super }); return; } s = s[1..]; } else { r.Text += s[0]; s = s[1..]; } }
         p.Runs.Add(new TextRun { Text = s, Bold = w.Bold, Italic = w.Italic, Underline = w.Underline, Color = w.Color, Font = w.Font, Size = size, Caps = w.Caps, Super = super });
     }
 }

@@ -2,17 +2,17 @@ using System.Text.RegularExpressions;
 namespace Panda.Core;
 
 /// <summary>A word with its position, from a PDF or from OCR. Y grows downwards.</summary>
-public class Word { public string Text; public double X, Y, R, B, Size; public float Conf = 100; public bool Bold, Italic; public string Font, Color; public bool Underline, Caps; public int Raise, Row; public double Base; public double CY => (Y + B) / 2; }
-public class PageWords { public double Width, Height, Angle, Points = 1; public bool Ocr, Exact, Dark; public string Face; public double Stretch = 1; internal Dictionary<Word, double> Trace = []; public List<Float> Floats = []; public List<Word> Words = []; public List<Rule> Rules = []; internal double Slack; internal Func<double, double, double, double, string> Shade; public List<(byte[] Data, double Y, double W, double H)> Images = []; }
+public class Word { public string Text; public double X, Y, R, B, Size; public float Conf = 100; public bool Bold, Italic; public string Font, Color; public bool Underline, Caps, Shaky; public string PageNumber; public int Raise, Row; public double Base; public double CY => (Y + B) / 2; }
+public class PageWords { public double Width, Height, Angle, Points = 1; public bool Ocr, Exact, Dark; public string Face; internal double Usual; public int PageStart = int.MinValue; public double Stretch = 1; internal Dictionary<Word, double> Trace = []; public List<Float> Floats = []; public List<Word> Words = []; public List<Rule> Rules = []; internal double Slack; internal Func<double, double, double, double, string> Shade; public List<(byte[] Data, double Y, double W, double H)> Images = []; }
 /// <summary>A straight line on the page. At is its fixed position; From and To are its ends.</summary>
 public record Rule(bool Horizontal, double At, double From, double To);
 public class Cell { public string Text = ""; public float Conf = 100; public int ColSpan = 1, RowSpan = 1; public bool Covered, Bold; public string Font, Color, Fill; public bool Italic; public double Size, L = double.NaN, R, Before, After; public Align Align; }
-public class TextRun { public string Text, Font, Color; public bool Bold, Italic, Underline, Caps, Super; public double Size, Spread; }
+public class TextRun { public string Text, Font, Color; public bool Bold, Italic, Underline, Caps, Super, PageNumber; public double Size, Spread; }
 public abstract class Block { public double Y; }
 public enum Align { Left, Center, Right }
 public class Para : Block { public List<string> Lines = []; public string Text; public int Heading; public bool Bold; public List<TextRun> Runs = []; public Align Align; public double Indent, Before, Hang, LineHeight, RightIndent; public bool Exact, Justify; public List<double> Tabs = []; public double Top, End, RuleGap, After; public string Rule; public bool Fitted; public List<Float> Floats = []; }
 /// <summary>Starts a page, or a part of one with its own columns, at its real size and margins.</summary>
-public class Sheet : Block { public double W, H, Left, Right, Top, Bottom, Gap; public int Columns = 1; public bool Same; public List<Float> Floats = []; }
+public class Sheet : Block { public int PageStart = int.MinValue; public double W, H, Left, Right, Top, Bottom, Gap; public int Columns = 1; public bool Same; public List<Float> Floats = []; }
 public class ColumnBreak : Block;
 public class Table : Block { public List<Cell[]> Rows = []; public double[] Widths, Heights; public bool Ruled, Exact; public double X, Before; }
 public class Picture : Block { public byte[] Data; public double W, H; }
