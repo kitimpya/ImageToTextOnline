@@ -95,7 +95,7 @@ public class SignatureDialog : Floating
         var r = new RenderTargetBitmap((int)Math.Ceiling((b.Width + 4) * k), (int)Math.Ceiling((b.Height + 4) * k), 96, 96, PixelFormats.Pbgra32); r.Render(v); return Encode(r);
     }
     static byte[] Encode(BitmapSource b) { var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(b)); var m = new MemoryStream(); e.Save(m); return m.ToArray(); }
-    public void Sample(int t) { if (t == 0) { strokes.Clear(); strokes.Add([.. Demo(1)]); } else name.Text = "Wanjiku Kamau"; color = t == 1 ? "#111827" : "#1D4ED8"; tab = t; Tabs(); }
+    public void Sample(int t) { if (t == 0) { strokes.Clear(); strokes.Add([.. Demo(1)]); } else { name.Text = "Ahmed Khalid"; kind = Math.Max(0, t - 1); t = 1; } color = t == 1 ? "#111827" : "#1D4ED8"; tab = t; Tabs(); }
     public static IEnumerable<Ink.Dot> Demo(double k) => Enumerable.Range(0, 90).Select(i => new Ink.Dot((60 + i * 3.2 + 12 * Math.Sin(i / 3.0)) * k, (92 + Math.Sin(i / 4.0) * (38 - i * .28)) * k, i * (i % 20 < 10 ? 9 : 16)));
 }
 

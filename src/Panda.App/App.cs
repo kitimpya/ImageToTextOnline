@@ -128,7 +128,7 @@ public partial class App : Application
             await Step("Sign PDF", async () =>
             {
                 var r = await Runner.RunAsync(new ConvertJob { Tool = Tools.Get("text-pdf"), Text = "Rental agreement\n\nThe tenant agrees to pay the rent on the first day of every month.\nThe landlord agrees to keep the house in good repair.\n\n\n\nTenant signature:\n\n\n\nDate:", OutputFolder = Path.GetFullPath(dir), Options = { ["name"] = "Agreement" } }); SignWindow.Open(r.Files[0]); await Task.Delay(1500); var w = Windows.OfType<SignWindow>().First(); w.Sample(); await Task.Delay(600); Shot(w, "11-sign"); var o = await Runner.RunAsync(new ConvertJob { Tool = Tools.Get("sign"), Files = [r.Files[0]], Extra = w.Stamps(), OutputFolder = Path.GetFullPath(dir) }); w.Close(); if ((await Thumbs.Get(o.Files[0], 900)) is { } t) { var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(t)); using var s = File.Create(Path.Combine(dir, "12-signed-page.png")); e.Save(s); }
-                var pad = new SignatureDialog(); pad.Show(); pad.Sample(0); await Task.Delay(500); Shot(pad, "13-draw"); pad.Sample(1); await Task.Delay(400); Shot(pad, "14-type"); pad.Close();
+                var pad = new SignatureDialog(); pad.Show(); pad.Sample(0); await Task.Delay(500); Shot(pad, "13-draw"); pad.Sample(1); await Task.Delay(400); Shot(pad, "14-type"); pad.Sample(2); await Task.Delay(900); Shot(pad, "14-type-bold"); pad.Sample(3); await Task.Delay(900); Shot(pad, "14-type-arabic"); pad.Close();
             });
             await Step("Highlighted text", async () =>
             {
