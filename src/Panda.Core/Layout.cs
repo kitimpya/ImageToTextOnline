@@ -100,6 +100,8 @@ public static class Layout
         foreach (var g in groups)
         {
             var hs = g.Where(r => r.Horizontal).ToList(); var vs = g.Where(r => !r.Horizontal).ToList(); var ys = Snap(hs.Select(r => r.At)); var xs = Snap(vs.Select(r => r.At)); int R = ys.Count - 1, C = xs.Count - 1; if (R < 1 || C < 2 || R * C < 4 || R > 2000 || C > 100) continue;
+            // a real line runs from one row line to the next; the stem of a tall letter does not
+            if (page.Ocr) { xs.RemoveAll(x => !Enumerable.Range(0, R).Any(r => vs.Where(v => Math.Abs(v.At - x) < tol * 1.6).Sum(v => Math.Max(0, Math.Min(v.To, ys[r + 1]) - Math.Max(v.From, ys[r]))) > (ys[r + 1] - ys[r]) * .7)); double Sum(double x) => vs.Where(v => Math.Abs(v.At - x) < tol * .8).Sum(v => v.To - v.From); for (int i = xs.Count - 1; i > 0; i--) if (xs[i] - xs[i - 1] < tol * 2.2 && Math.Max(Sum(xs[i]), Sum(xs[i - 1])) > Math.Min(Sum(xs[i]), Sum(xs[i - 1])) * 3) xs.RemoveAt(Sum(xs[i]) < Sum(xs[i - 1]) ? i : i - 1); C = xs.Count - 1; if (C < 1) continue; }
             // an outer line that is too faint shows where the other lines stop
             double Edge(IEnumerable<double> v) { var l = v.OrderBy(x => x).ToList(); return l[l.Count / 2]; } var wide = hs.Where(r => r.To - r.From > (xs[^1] - xs[0]) * .9).ToList(); if (wide.Count >= 3) { double a = Edge(wide.Select(r => r.From)), b = Edge(wide.Select(r => r.To)); if (xs[0] - a > tol * 3) xs.Insert(0, a); if (b - xs[^1] > tol * 3) xs.Add(b); C = xs.Count - 1; }
             bool Covers(List<Rule> l, double at, double a, double b) { double got = 0; foreach (var r in l) if (Math.Abs(r.At - at) < tol * 1.6) got += Math.Max(0, Math.Min(r.To, b) - Math.Max(r.From, a)); return got > (b - a) * .5; }
