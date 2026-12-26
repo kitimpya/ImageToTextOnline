@@ -1,4 +1,11 @@
 {
+ "1.12.1": [
+  "Twenty signatures in English and twenty in Arabic. Pick a thin, medium or bold pen.",
+  "PDF and photos to Word keep the look of the page, and every part can be edited, header and footer included.",
+  "Copy Screen Text: copy words from a picture open in your browser, WhatsApp or any app.",
+  "Clearer reading of scanned pages, and long scans finish sooner.",
+  "Text wrong in a PDF? Click Read as scan."
+ ],
  "1.7.1": [
   "Fixed: signatures and dates turned into black boxes on some older PDFs."
  ],

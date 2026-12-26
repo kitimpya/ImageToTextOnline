@@ -326,8 +326,8 @@
  },
  "sign-pdf": {
   "t": "Sign PDF on Windows: Draw, Type or Photograph a Signature",
-  "d": "Sign a PDF on Windows without printing or uploading it. Type your name for nine signature styles, draw it, or use a photo, then add the date.",
-  "what": "Signing a PDF means placing your signature on the page without printing it. ImageToText Panda lets you draw the signature, type your name and pick one of nine handmade styles, or use a photo of your signature on paper.",
+  "d": "Sign a PDF on Windows without printing or uploading it. Type your name for twenty signature styles, draw it, or use a photo, then add the date.",
+  "what": "Signing a PDF means placing your signature on the page without printing it. ImageToText Panda lets you draw the signature, type your name and pick one of twenty handmade styles, or use a photo of your signature on paper.",
   "opens": "PDF, including password-protected files",
   "saves": "A new signed PDF",
   "q": [
@@ -337,7 +337,7 @@
    ],
    [
     "Can I turn my name into a signature?",
-    "Yes. Type your name and the panda writes it in nine flowing styles. Pick the one you like."
+    "Yes. Type your name and the panda writes it in twenty flowing styles, in English or Arabic. Pick the one you like."
    ],
    [
     "Is it safe to sign a contract online?",

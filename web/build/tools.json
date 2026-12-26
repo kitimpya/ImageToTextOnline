@@ -718,7 +718,7 @@
   "t": "Sign PDF on Windows Without Printing",
   "h": "Sign a PDF without printing it",
   "d": "Add your signature to a PDF on Windows. Draw it, type it or use a photo, then add the date. Your contract is never uploaded.",
-  "lead": "Type your name and get nine flowing signatures, draw your own or lift it off a photo. Put it on the line, add the date and save.",
+  "lead": "Type your name and get twenty flowing signatures in English or Arabic, draw your own or lift it off a photo. Put it on the line, add the date and save.",
   "in": "Agreement.pdf",
   "out": "Agreement - signed.pdf",
   "show": "Tenant signature:  Wanjiku Kamau\nDate:  25 December 2026",
@@ -728,7 +728,7 @@
    "Drag it to the right place and click Save signed PDF."
   ],
   "get": [
-   "Writes your name as a signature in nine handmade styles",
+   "Writes your name as a signature in twenty handmade styles, in English or Arabic",
    "Removes the paper background from a photo of your signature",
    "Adds the date, initials or any words you type",
    "Can copy one item to the same place on every page",

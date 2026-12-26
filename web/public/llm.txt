@@ -27,7 +27,7 @@ Important facts:
 - [PDF to Word](https://www.imagetotextonline.co.ke/pdf-to-word): Convert PDF to Word on Windows 10 and 11 without uploading it. Keeps fonts, colors and tables, and reads scanned pages. No page limit.
 - [PDF to Excel](https://www.imagetotextonline.co.ke/pdf-to-excel): Convert PDF to Excel on Windows. Extract tables to XLSX with real numbers, join tables across pages and read scans. Offline, no page limit.
 - [PDF to Text](https://www.imagetotextonline.co.ke/pdf-to-text): Extract text from any PDF on Windows, including scanned PDFs. Copy it or save a TXT file. Works offline with no page limit and no upload.
-- [Sign PDF](https://www.imagetotextonline.co.ke/sign-pdf): Sign a PDF on Windows without printing or uploading it. Type your name for nine signature styles, draw it, or use a photo, then add the date.
+- [Sign PDF](https://www.imagetotextonline.co.ke/sign-pdf): Sign a PDF on Windows without printing or uploading it. Type your name for twenty signature styles, draw it, or use a photo, then add the date.
 - [Merge PDF](https://www.imagetotextonline.co.ke/merge-pdf): Merge PDF files into one on Windows 10 and 11. Choose the order, keep the quality and add no watermark. Works offline with no file limit.
 - [PDF to JPG](https://www.imagetotextonline.co.ke/pdf-to-jpg): Convert PDF to JPG on Windows. Save every page as a sharp image at 200 DPI or higher, offline, with no page limit and no watermark.
 - [PDF to CSV](https://www.imagetotextonline.co.ke/pdf-to-csv): Convert PDF to CSV on Windows. Extract tables as clean UTF-8 data for accounting software, databases and scripts. Reads scans, works offline.
