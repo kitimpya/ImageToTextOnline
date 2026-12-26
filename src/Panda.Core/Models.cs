@@ -12,13 +12,15 @@ public class ConvertJob
     public Dictionary<string, string> Options = [];
     public string OutputFolder;              // null = beside the original
     public string OcrLanguages = "auto";
+    /// <summary>Skips the second reader, for text that is wanted at once.</summary>
+    public bool Quick;
     public string Password;
     public object Extra;                     // a picture chosen in Download Image, signatures, or a part of the screen
     public IProgress<(double Fraction, string Message)> Progress;
     public CancellationToken Cancel;
     public void Report(double f, string m) { Cancel.ThrowIfCancellationRequested(); Progress?.Report((Math.Clamp(f, 0, 1), m)); }
     public ConvertJob For(IProgress<(double, string)> p) { var c = (ConvertJob)MemberwiseClone(); c.Progress = p; c.Options = new(Options); return c; }
-    public string Opt(string key, string fallback) => Options.TryGetValue(key, out var v) && !string.IsNullOrEmpty(v) ? v : fallback;
+    public string Opt(string key, string fallback = "") => Options.TryGetValue(key, out var v) && !string.IsNullOrEmpty(v) ? v : fallback;
 }
 
 public class ConvertResult

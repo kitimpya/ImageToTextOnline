@@ -359,7 +359,7 @@ bool wide = w > pg.Width * .9; var shape = new Float { X = x, Y = y, W = w, H = 
     }
     static string Mend(string s) { s = Plain(s); if (s.Length > 3) { s = s.TrimStart('.', ',', '-', '_', '\''); s = Regex.Replace(s, @"(?<=\p{Ll})[-~](?=\p{Lu})", " "); } return s; }
     static readonly HashSet<string> Common = [.. "a an and any are as at be been but by can do for from had has have he her his how i if in is it its may me my no not of on one or our out she so than that the their them then there these they this to under up us was we were what when which who will with would you your shall should such".Split(' ')];
-    static string Plain(string s) { var d = s.Normalize(System.Text.NormalizationForm.FormD); return new([.. d.Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)]); }
+    internal static string Plain(string s) { var d = s.Normalize(System.Text.NormalizationForm.FormD); return new([.. d.Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)]); }
     static void Style(Px px, PageWords pg, List<(int X0, int X1, int Y0, int Y1)> under, double S)
     {
         int W = px.W; Split(px, pg); var lines = Layout.Lines(pg.Words); var stroke = new Dictionary<Word, double>(); for (int i = 0; i < lines.Count; i++) foreach (var w in lines[i].Words) w.Row = i;

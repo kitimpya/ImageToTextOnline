@@ -26,8 +26,11 @@ public static class Ocr
     }
 
     static readonly object Gate = new(); static readonly Dictionary<string, RapidOcr> Engines = []; static InferenceSession page; static DateTime used; static Timer idle; static int active;
+    static int Threads => Math.Clamp(Environment.ProcessorCount / 2, 2, 8);
+    /// <summary>How many pages are read at the same time.</summary>
+    public static int Together => Environment.GetEnvironmentVariable("PANDA_PAGES") is { } v && int.TryParse(v, out int n) ? n : Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
     /// <summary>ONNX Runtime normally keeps every buffer it ever used. Turning that off keeps memory small.</summary>
-    static SessionOptions Session() => new() { IntraOpNumThreads = Math.Clamp(Environment.ProcessorCount / 2, 2, 8), InterOpNumThreads = 1, EnableCpuMemArena = false, EnableMemoryPattern = false, GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL, LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR };
+    static SessionOptions Session() => new() { IntraOpNumThreads = Threads, InterOpNumThreads = 1, EnableCpuMemArena = false, EnableMemoryPattern = false, GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL, LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR };
     static RapidOcr Engine(string code)
     {
         lock (Gate)
@@ -41,7 +44,7 @@ public static class Ocr
     public static void Warm() => new Thread(() => { try { Engine("fast"); lock (Gate) Page(); } catch (Exception e) { Log.Write(e); } }) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
     public static void Unload() { used = DateTime.MinValue; Rest(); }
     /// <summary>Gives the memory back after one quiet minute.</summary>
-    static void Rest() { lock (Gate) { if (active > 0 || Engines.Count == 0 || DateTime.UtcNow - used < TimeSpan.FromSeconds(60)) return; foreach (var e in Engines.Values) e.Dispose(); Engines.Clear(); page?.Dispose(); page = null; } Released?.Invoke(); }
+    static void Rest() { lock (Gate) { if (active > 0 || Engines.Count == 0 || DateTime.UtcNow - used < TimeSpan.FromSeconds(60)) return; foreach (var e in Engines.Values) e.Dispose(); Engines.Clear(); page?.Dispose(); page = null; Second.Rest(); } Released?.Invoke(); }
     public static event Action Released;
     public static void ForgetSharp() { lock (Gate) { if (Engines.Remove("best", out var e)) e.Dispose(); } try { File.Delete(Path.Combine(UserData, "best.onnx")); } catch (IOException e) { Log.Write(e); } }
     static InferenceSession Page() => page ??= new InferenceSession(Bundled("page.onnx"), Session());
@@ -81,8 +84,8 @@ public static class Ocr
             if (turn > 0 && q < .8) { im.Rotate(90 * turn); im.ResetPage(); var r0 = Run(code); if (Quality(r0) >= q) (res, q) = (r0, Quality(r0)); else { im.Rotate(360 - 90 * turn); im.ResetPage(); } }
             if (upright && q < .8 && (turn = Turns(im)) > 0) { im.Rotate(360 - 90 * turn); im.ResetPage(); var r0 = Run(code); if (Quality(r0) > q) (res, q) = (r0, Quality(r0)); else { im.Rotate(90 * turn); im.ResetPage(); } }
             if (code == "fast" && Sharp && q < .93 && res.Count > 0) { job.Report(0.55, "Taking a closer look…"); var r1 = Run("best"); if (Quality(r1) > q) res = r1; }
-            job.Report(0.9, "Arranging the text…"); if (layout) { var pg = Words(res, im, 1, false); pg.Points = k; pg = Scan.Page(im, pg, k, part => Words(Run(code, part), part, 1, false)); if (pg.Words.Count > 0) pg.Rules = Rules(im, k, pg.Words.Select(w => w.B - w.Y).OrderBy(x => x).ElementAt(pg.Words.Count / 2) / k); return pg; }
-            return Words(res, im, k, table);
+            job.Report(0.9, "Arranging the text…"); if (layout) { var pg = Words(res, im, 1, false); pg.Points = k; pg = Scan.Page(im, pg, k, part => Words(Run(code, part), part, 1, false)); if (pg.Words.Count > 0) pg.Rules = Rules(im, k, pg.Words.Select(w => w.B - w.Y).OrderBy(x => x).ElementAt(pg.Words.Count / 2) / k); if (code == "fast") Second.Check(im, pg.Words.Concat(pg.Floats.Where(f => f.Words != null).SelectMany(f => f.Words)), k); return pg; }
+            var plain = Words(res, im, k, table); if (code == "fast" && !job.Quick) Second.Check(im, plain.Words, k); return plain;
         }
         finally { Interlocked.Decrement(ref active); lock (Gate) used = DateTime.UtcNow; }
 
@@ -147,11 +150,11 @@ public static class PdfRead
 {
     public static List<PageWords> Read(string file, ConvertJob job, bool images = false, bool table = false, bool layout = false)
     {
-        var pages = new List<PageWords>(); byte[] bytes = null;
+        var pages = new List<PageWords>(); byte[] bytes = null; bool scan0 = job.Opt("scan") == "1"; int done = 0; var room = new SemaphoreSlim(Ocr.Together); var work = new List<Task>();
         using var doc = Open(file, job); int n = doc.NumberOfPages;
         for (int i = 1; i <= n; i++)
         {
-            job.Report(0.05 + 0.8 * (i - 1) / n, $"Reading page {i} of {n}…");
+            job.Cancel.ThrowIfCancellationRequested(); if (work.Count == 0) job.Report(0.05 + 0.8 * (i - 1) / n, $"Reading page {i} of {n}…");
             var p = doc.GetPage(i); var pw = new PageWords { Width = p.Width, Height = p.Height };
             foreach (var w in p.GetWords(NearestNeighbourWordExtractor.Instance))
             {
@@ -162,11 +165,23 @@ public static class PdfRead
             }
             pw.Rules = Rules(p); if (layout) pw.Shade = Fills(p);
             // a scan with an invisible text layer looks best when the picture itself is read
-            bool hidden = layout && p.Letters.Count > 0 && p.Letters.Count(l => l.RenderingMode == UglyToad.PdfPig.Core.TextRenderingMode.Neither) > p.Letters.Count * .8 && p.GetImages().Any(); if ((hidden || pw.Words.Sum(w => w.Text.Length) < 12) && p.GetImages().Any())
+            bool hidden = layout && p.Letters.Count > 0 && p.Letters.Count(l => l.RenderingMode == UglyToad.PdfPig.Core.TextRenderingMode.Neither) > p.Letters.Count * .8 && p.GetImages().Any();
+            // text that comes out as signs without a meaning, or that the person does not trust
+            bool garbled = p.Letters.Count > 20 && p.Letters.Count(l => l.Value is { Length: > 0 } v && (v[0] == '\uFFFD' || v[0] < ' ' || v[0] >= '\uE000' && v[0] < '\uF900')) > p.Letters.Count * .3;
+            if (scan0 || garbled || (hidden || pw.Words.Sum(w => w.Text.Length) < 12) && p.GetImages().Any())
             {
-                bytes ??= File.ReadAllBytes(file); SKBitmap scan; lock (Tools.PdfGate) scan = PDFtoImage.Conversion.ToImage(bytes, i - 1, job.Password, new(Dpi: 220)); using var bmp = scan;
-                using var im = Img.From(bmp); var sub = new ConvertJob { OcrLanguages = job.OcrLanguages, Cancel = job.Cancel };
-                pw = Ocr.Read(im, sub, table, 72.0 / 220, false, layout);
+                // scanned pages take the longest, so several are read side by side
+                bytes ??= File.ReadAllBytes(file); int at = pages.Count, no = i; pages.Add(pw); var all = bytes; room.Wait(job.Cancel); if (work.FirstOrDefault(t => t.IsFaulted) is { } bad) { try { Task.WaitAll([.. work]); } catch (AggregateException) { } System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(bad.Exception.InnerException); }
+                work.Add(Task.Run(() =>
+                {
+                    try
+                    {
+                        SKBitmap scan; lock (Tools.PdfGate) scan = PDFtoImage.Conversion.ToImage(all, no - 1, job.Password, new(Dpi: 220)); using var bmp = scan; using var im = Img.From(bmp); var sub = new ConvertJob { OcrLanguages = job.OcrLanguages, Cancel = job.Cancel };
+                        var read = Ocr.Read(im, sub, table, 72.0 / 220, false, layout); lock (pages) pages[at] = read; int k = Interlocked.Increment(ref done); job.Report(0.05 + 0.8 * k / n, $"Read {k} of {n} pages…");
+                    }
+                    finally { room.Release(); }
+                }));
+                continue;
             }
             else if (images)
                 foreach (var im in p.GetImages())
@@ -179,14 +194,17 @@ public static class PdfRead
             {
                 try { bytes ??= File.ReadAllBytes(file); SKBitmap shot; lock (Tools.PdfGate) shot = PDFtoImage.Conversion.ToImage(bytes, i - 1, job.Password, new(Dpi: 150)); using var b2 = shot; using var im2 = Img.From(b2); Scan.Art(im2, pw, 72.0 / 150); } catch (Exception e) { Log.Write(e); }
             }
-            pages.Add(pw);
+            lock (pages) pages.Add(pw);
         }
+        try { Task.WaitAll([.. work]); } catch (AggregateException e) { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(e.InnerExceptions.FirstOrDefault(x => x is OperationCanceledException) ?? e.InnerExceptions[0]); }
         return pages;
     }
     /// <summary>The whole document as it looks: page sizes, letterheads, typefaces, spacing and tables.</summary>
+    /// <summary>Print uses curved apostrophes; the reader gives straight ones.</summary>
+    public static void Curly(IEnumerable<PageWords> pages) { foreach (var w in pages.Where(p => p.Ocr).SelectMany(p => p.Words.Concat(p.Floats.Where(f => f.Words != null).SelectMany(f => f.Words)))) if (w.Text.Contains('\'')) w.Text = System.Text.RegularExpressions.Regex.Replace(w.Text, @"(?<=\p{L})'(?=\p{L}|$)", "’"); }
     public static List<Block> Exact(string file, ConvertJob job, ConvertResult r)
     {
-        var pages = Read(file, job, true, false, true); Scan.Agree(pages); if (pages.Any(p => p.Ocr)) Tools.Note(r, "Some pages are scans, so the text was read from the picture. Please check names and numbers."); if (pages.Any(p => p.Floats.Count > 0)) Tools.Note(r, "Logos and signatures are Word shapes: click one to move, recolour or delete it. Letterheads are in the header, so double-click there to edit them."); if (pages.All(p => p.Words.Count == 0 && p.Images.Count == 0)) throw new FriendlyException("No text was found in this PDF."); return [.. Panda.Core.Exact.Running(pages).SelectMany(Panda.Core.Exact.Page)];
+        var pages = Read(file, job, true, false, true); Scan.Agree(pages); Curly(pages); if (pages.Any(p => p.Ocr)) Tools.Note(r, "Some pages are scans, so the text was read from the picture. Please check names and numbers."); if (pages.Any(p => p.Floats.Count > 0)) Tools.Note(r, "Logos and signatures are Word shapes: click one to move, recolour or delete it. Letterheads are in the header, so double-click there to edit them."); if (pages.All(p => p.Words.Count == 0 && p.Images.Count == 0)) throw new FriendlyException("No text was found in this PDF."); return [.. Panda.Core.Exact.Running(pages).SelectMany(Panda.Core.Exact.Page)];
     }
     static bool Has(string n, params string[] k) => n != null && k.Any(x => n.Contains(x, StringComparison.OrdinalIgnoreCase));
     static readonly (string, string)[] Known = [("liberationserif", "Times New Roman"), ("tinos", "Times New Roman"), ("nimbusrom", "Times New Roman"), ("liberationsansnarrow", "Arial Narrow"), ("arialnarrow", "Arial Narrow"), ("liberationsans", "Arial"), ("arimo", "Arial"), ("nimbussan", "Arial"), ("liberationmono", "Courier New"), ("nimbusmon", "Courier New"), ("cousine", "Courier New"), ("carlito", "Calibri"), ("caladea", "Cambria"), ("gelasio", "Georgia"), ("dejavusans", "Verdana"), ("timesnewroman", "Times New Roman"), ("bookmanoldstyle", "Bookman Old Style"), ("segoeui", "Segoe UI"), ("comicsans", "Comic Sans MS"), ("trebuchet", "Trebuchet MS")];

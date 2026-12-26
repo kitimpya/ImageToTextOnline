@@ -64,7 +64,7 @@ public static class Controller
 
     public static async Task Run(ConvertJob job)
     {
-        var s = Settings.Now; if (job.Tool.Id != "download" || string.IsNullOrEmpty(job.OutputFolder)) job.OutputFolder = string.IsNullOrEmpty(s.OutputFolder) ? null : s.OutputFolder; if (job.Tool.Id != "translate") job.OcrLanguages = Ocr.Installed(s.Reading) ? s.Reading : "auto"; job.Options.TryAdd("dpi", s.Dpi.ToString());
+        var s = Settings.Now; if (job.Tool.Id != "download" || string.IsNullOrEmpty(job.OutputFolder)) job.OutputFolder = string.IsNullOrEmpty(s.OutputFolder) ? null : s.OutputFolder; if (job.Tool.Id != "translate") job.OcrLanguages = Ocr.Installed(s.Reading) ? s.Reading : "auto"; job.Options.TryAdd("dpi", s.Dpi.ToString()); if (s.ScanPdf && ReadsPdf(job.Tool)) job.Options["scan"] = "1";
         busy = true; cancel = new(); job.Cancel = cancel.Token; var w = Show(); w.Progress(job, cancel); PandaWindow.Me.Working(true); job.Progress = new Progress<(double, string)>(p => { if (busy) w.Update(p.Item1, p.Item2); });
         try
         {
@@ -76,6 +76,8 @@ public static class Controller
         catch (Exception e) { busy = false; Log.Write(e); Show().Failed(job.Tool, Runner.Explain(e), () => _ = Run(Again(job))); }
         finally { busy = false; PandaWindow.Me.Working(false); }
     }
+    /// <summary>Tools that take the text out of a PDF.</summary>
+    public static bool ReadsPdf(ToolDef t) => t.Id is "pdf-word" or "pdf-text" or "pdf-excel" or "pdf-csv" or "pdf-html" or "bank";
     public static ConvertJob Again(ConvertJob j) => new() { Tool = j.Tool, Files = [.. j.Files], Text = j.Text, Options = new(j.Options), Extra = j.Extra, Password = j.Password, OcrLanguages = j.OcrLanguages, OutputFolder = j.Tool.Id == "download" ? j.OutputFolder : null };
     public static async void TryAnother(List<string> files) { result?.Dismiss(); await PandaWindow.Me.Open(false); SetFiles(files); if (More == null) PandaWindow.Me.ShowMore(); }
 

@@ -4,6 +4,8 @@ ImageToText Panda uses these free components. Full licence texts are at the addr
 Microsoft Visual C++ runtime                        Microsoft    Redistributed under the Visual Studio distributable code terms
 PP-OCRv6 and PP-LCNet models (PaddleOCR)            Apache-2.0   https://github.com/PaddlePaddle/PaddleOCR
 RapidOcrNet, based on RapidOCR                      Apache-2.0   https://github.com/BobLd/RapidOcrNet  https://github.com/RapidAI/RapidOCR
+Tesseract OCR 5.5 and its English data              Apache-2.0   https://github.com/tesseract-ocr/tesseract  https://github.com/tesseract-ocr/tessdata_fast
+Leptonica                                           BSD-2-Clause https://github.com/DanBloomberg/leptonica
 Clipper2                                            BSL-1.0      https://github.com/AngusJohnson/Clipper2
 PdfPig                                              Apache-2.0   https://github.com/UglyToad/PdfPig
 PDFtoImage                                          MIT          https://github.com/sungaila/PDFtoImage
