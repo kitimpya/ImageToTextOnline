@@ -178,6 +178,16 @@ async function whois(req) {
   const [email, until] = JSON.parse(Buffer.from(s, 'base64url')); return Date.now() < until ? await boss('who', { email }) : null;
 }
 const cookie = (v, age) => `panda_admin=${v}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${SITE.startsWith('https') ? '; Secure' : ''}`;
+// Orders that the shop's own people made to test the checkout. They stay in the list, but no total counts them.
+const mine = () => ask('panda-journey', { own: {} }).then(l => Array.isArray(l) ? l : []).catch(e => { console.error('own buyers', e.message); return []; });
+/** The numbers of the overview without the test orders. */
+export function recount(raw, rows, own, now = Date.now()) {
+  const day = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' }).format(new Date(d)), low = e => String(e).toLowerCase(), at = o => o.paid_at || o.created_at, age = d => (now - new Date(d)) / 864e5, l = rows.filter(o => !own.includes(low(o.email))), paid = l.filter(o => o.status === 'paid'), today = day(now), who = x => new Set(x.map(o => low(o.email))).size;
+  const total = (x, c) => x.filter(o => o.currency === c).reduce((a, o) => a + o.amount, 0), tally = f => { const m = new Map(); for (const o of paid) m.set(f(o) || '', (m.get(f(o) || '') || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); }, begun = l.filter(o => age(o.created_at) < 30), first = new Map(); for (const o of paid) { const e = low(o.email); if (!first.has(e) || new Date(at(o)) < new Date(first.get(e))) first.set(e, at(o)); }
+  const money = Object.fromEntries(['KES', 'USD'].map(c => [c, { all: total(paid, c), today: total(paid.filter(o => day(at(o)) === today), c), month: total(paid.filter(o => day(at(o)).slice(0, 7) === today.slice(0, 7)), c), last30: total(paid.filter(o => age(at(o)) < 30), c), before30: total(paid.filter(o => age(at(o)) >= 30 && age(at(o)) < 60), c) }])), done = begun.filter(o => o.status === 'paid');
+  return { ...raw, money, funnel: { started: begun.length, paid: done.length, emailed: done.filter(o => !('emailed_at' in o) || o.emailed_at).length, downloaded: done.filter(o => o.downloads > 0).length }, days: raw.days.map(d => { const x = paid.filter(o => day(at(o)) === d.d); return { d: d.d, sales: x.length, kes: total(x, 'KES'), usd: total(x, 'USD') }; }), sales: paid.length, customers: first.size, customers30: [...first.values()].filter(d => age(d) < 30).length, downloads: paid.reduce((a, o) => a + (o.downloads || 0), 0), downloaders: who(paid.filter(o => o.downloads > 0)), countries: tally(o => o.country), channels: tally(o => o.channel), last_sale: paid.map(at).sort((a, b) => new Date(b) - new Date(a))[0] || null, tests: rows.length - l.length };
+}
+async function stats() { const [raw, own, r] = await Promise.all([boss('stats'), mine(), boss('orders', { q: '', limit: 5000, offset: 0, status: '' })]), rows = r?.rows || []; return own.length && rows.length === r.total && rows.some(o => own.includes(String(o.email).toLowerCase())) ? recount(raw, rows, own) : raw; }
 async function admin(req, res, p) {
   if (need.length) throw new Say('The shop is not set up yet.', 503); if (req.method !== 'POST' || !/^application\/json/.test(req.headers['content-type'] || '')) throw new Say('Not allowed', 405);
   const b = await read(req), email = String(b.email || '').trim().toLowerCase();
@@ -193,8 +203,9 @@ async function admin(req, res, p) {
   }
   if (p === '/api/admin/leave') { res.setHeader('set-cookie', cookie('', 0)); return json(res, 200, { ok: true }); }
   const me = await whois(req); if (!me) throw new Say('Please sign in.', 401); const page = { q: String(b.q || ''), limit: Math.min(5000, Math.max(1, +b.limit || 25)), offset: Math.max(0, +b.offset || 0), status: ['paid', 'pending'].includes(b.status) ? b.status : '' };
-  if (p === '/api/admin/stats') return json(res, 200, { me, ...await boss('stats'), version: await getRelease().then(r => r.version).catch(() => '') });
-  if (p === '/api/admin/orders' || p === '/api/admin/customers') return json(res, 200, await boss(p.slice(11), page));
+  if (p === '/api/admin/stats') return json(res, 200, { me, ...await stats(), version: await getRelease().then(r => r.version).catch(() => '') });
+  if (p === '/api/admin/orders' || p === '/api/admin/customers') { const [r, own] = await Promise.all([boss(p.slice(11), page), mine()]); return json(res, 200, { ...r, rows: (r.rows || []).map(x => own.includes(String(x.email).toLowerCase()) ? { ...x, own: true } : x) }); }
+  if (p === '/api/admin/own') { if (!goodEmail(email)) throw new Say('This address is not right.'); return json(res, 200, { own: await ask('panda-journey', { own: { email, on: b.on === true } }) }); }
   if (p === '/api/admin/journey') { await saveSteps(); return json(res, 200, await ask('panda-journey', REF.test(b.reference || '') ? { reference: b.reference, most: 20 } : { days: [1, 7, 30, 90].includes(b.days) ? b.days : 30, most: 3000 })); }
   if (p === '/api/admin/send') { if (!REF.test(b.reference || '')) throw new Say('This order was not found.', 404); const o = await db('get', { reference: b.reference }); if (o?.status !== 'paid') throw new Say('Only paid orders have a download link.'); await mail(o, true); return json(res, 200, { ok: true }); }
   if (p.startsWith('/api/admin/admins')) {
