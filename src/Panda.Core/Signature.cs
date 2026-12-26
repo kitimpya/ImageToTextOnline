@@ -23,19 +23,22 @@ public static partial class Signature
         new(1.10f, 1.08f, .072f, -.04f, .90f, .00f, .00f, 0, "", "curl", 1.05f, false),
         new(1.00f, 1.00f, .072f, .00f, 1.00f, .00f, .04f, 0, "rule", "curl", 1.10f, true),
         new(.92f, .96f, .074f, .08f, 1.06f, .14f, .06f, 0, "return", "line", 1.45f, true),
-        // the name itself in a bold hand that can be read, with thin loops and a marked line
-        new(.86f, .84f, .165f, .10f, 1.10f, .00f, .02f, .05f, "mark", "rise", 1.35f, false, 1.9f),
-        new(.90f, .88f, .150f, .06f, 1.16f, .10f, .02f, 0, "mark", "halo", 1.30f, true, 1.9f),
-        new(.84f, .84f, .170f, .12f, 1.05f, .30f, .40f, .04f, "return", "rise", 1.35f, false, 1.8f),
-        new(.88f, .86f, .155f, .04f, 1.20f, .00f, .00f, 0, "", "halo", 1.30f, false, 2.0f),
-        new(.80f, .80f, .180f, .14f, 1.10f, .05f, .02f, .08f, "under", "rise", 1.50f, true, 1.9f),
-        new(.92f, .90f, .145f, .02f, 1.20f, .00f, .02f, .06f, "embrace", "rise", 1.25f, false, 1.9f),
-        new(.84f, .82f, .165f, .08f, 1.12f, .20f, .10f, 0, "mark", "line", 1.60f, true, 1.8f),
-        new(.86f, .86f, .160f, .10f, 1.00f, .00f, .02f, .03f, "rule", "halo", 1.35f, false, 1.9f),
-        new(.80f, .78f, .185f, .16f, 1.08f, .45f, .60f, .06f, "mark", "curl", 1.45f, false, 1.9f),
+        new(1.04f, 1.02f, .088f, .03f, 1.08f, .00f, .02f, .03f, "", "halo", 1.00f, false, 1.15f),
+        new(1.00f, .98f, .092f, .06f, 1.12f, .12f, .10f, .05f, "return", "line", 1.00f, true, 1.15f),
+        new(1.06f, 1.00f, .084f, .00f, 1.18f, .00f, .00f, 0, "under", "halo", 1.05f, false, 1.15f),
+        new(.98f, .96f, .096f, .08f, 1.04f, .40f, .55f, .06f, "", "long", 1.00f, false, 1.15f),
+        new(1.02f, 1.00f, .086f, .04f, 1.14f, .04f, .02f, .09f, "embrace", "curl", 1.00f, false, 1.10f),
+        new(.96f, .96f, .100f, .10f, 1.10f, .00f, .02f, .05f, "mark", "rise", 1.05f, true, 1.20f),
+        new(1.08f, .92f, .090f, .02f, 1.20f, .16f, .16f, 0, "embrace", "line", 1.05f, true, 1.10f),
+        new(1.00f, 1.04f, .094f, .07f, .98f, .28f, .42f, .07f, "return", "rise", 1.00f, false, 1.15f),
+        new(1.10f, 1.06f, .080f, .05f, 1.06f, .00f, .06f, .10f, "under", "rise", 1.00f, true, 1.10f),
+        new(.94f, .96f, .098f, .12f, 1.16f, .08f, .04f, 0, "rule", "halo", 1.05f, false, 1.15f),
+        new(1.04f, .98f, .090f, .09f, 1.08f, .46f, .62f, .10f, "embrace", "long", 1.00f, false, 1.10f),
     ];
-    /// <summary>Nine ways in each kind of handwriting: artistic, bold name, Arabic.</summary>
-    public const int Count = 9;
+    /// <summary>Ways to sign, as many for an English name as for an Arabic one.</summary>
+    public const int Count = 20;
+    /// <summary>How thick the pen is.</summary>
+    public const float Thin = .72f, Medium = 1.12f, Bold = 1.75f;
 
     static IEnumerable<string[]> Lines(string f) => new StreamReader(typeof(Signature).Assembly.GetManifestResourceStream("sig." + f)).ReadToEnd().Split('\n').Select(x => x.Trim()).Where(x => x != "" && x[0] != '#').Select(x => x.Split('|'));
     static readonly Lazy<Dictionary<string, Cap>> Caps = new(() => Lines("capitals.txt").ToDictionary(p => p[0], p => new Cap(Pt(p[1]), [.. p.Skip(2).Select(s => { var c = s.Trim('>', ']').Split(' '); return new Stroke(s.EndsWith('>'), s.EndsWith(']'), [.. c.Select(Pt)], [.. c.Select(x => x.EndsWith('!'))]); })])));
@@ -46,11 +49,11 @@ public static partial class Signature
     static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
 
     /// <summary>The finished ink as one filled shape, 100 units per initial, top left at 0,0.</summary>
-    public static SKPath Write(string name, int look)
+    public static SKPath Write(string name, int look, float weight = Medium)
     {
-        if (IsArabic(name)) return Arabic(name, (look % Count + Count) % Count);
+        if (IsArabic(name)) return Arabic(name, (look % Count + Count) % Count, weight);
         var L = Looks[Math.Clamp(look, 0, Looks.Length - 1)]; var ink = new SKPath { FillType = SKPathFillType.Winding }; var words = Regex.Split(Plain(name ?? ""), @"[^\p{L}\p{N}]+").Where(w => w != "").ToArray(); if (words.Length == 0) return ink;
-        if (words.Length > 3) words = [words[0], words[1][..1], words[^1]]; float x = 0, y = 0, pen = .042f * L.Pen, x0 = 0; SKPoint end = default; var sweeps = new List<(Stroke K, SKPoint[] P, float S)>(); var rnd = new Random(Stable(name) + look); (Stroke K, SKPoint[] P, string Pair) held = default;
+        if (words.Length > 3) words = [words[0], words[1][..1], words[^1]]; float x = 0, y = 0, pen = .042f * L.Pen * weight, x0 = 0; SKPoint end = default; var sweeps = new List<(Stroke K, SKPoint[] P, float S)>(); var rnd = new Random(Stable(name) + look); (Stroke K, SKPoint[] P, string Pair) held = default;
         for (int i = 0; i < words.Length; i++)
         {
             var w = words[i]; float s = i == 0 ? L.One : L.Two, many = words.Length == 3 ? .5f : 1; if (words.Length == 3 && i == 1) s *= .82f; char c = char.ToUpperInvariant(w[0]); string rest = w[1..].ToLowerInvariant(); bool last = i == words.Length - 1;
@@ -173,8 +176,8 @@ public static partial class Signature
     }
 
     /// <summary>The signature as a sharp, see-through picture cut to the ink.</summary>
-    public static byte[] Png(string name, int look, string color, int size = 1800)
+    public static byte[] Png(string name, int look, string color, int size = 1800, float weight = Medium)
     {
-        using var p = Write(name, look); var b = p.TightBounds; if (b.Width < 1) return null; float k = Math.Min(size / b.Width, size * .6f / b.Height); using var s = SKSurface.Create(new SKImageInfo((int)(b.Width * k) + 9, (int)(b.Height * k) + 9)); s.Canvas.Clear(SKColors.Transparent); s.Canvas.Translate(4, 4); s.Canvas.Scale(k); using var paint = new SKPaint { IsAntialias = true, Color = SKColor.Parse(color) }; s.Canvas.DrawPath(p, paint); using var i = s.Snapshot(); using var d = i.Encode(SKEncodedImageFormat.Png, 100); return d.ToArray();
+        using var p = Write(name, look, weight); var b = p.TightBounds; if (b.Width < 1) return null; float k = Math.Min(size / b.Width, size * .6f / b.Height); using var s = SKSurface.Create(new SKImageInfo((int)(b.Width * k) + 9, (int)(b.Height * k) + 9)); s.Canvas.Clear(SKColors.Transparent); s.Canvas.Translate(4, 4); s.Canvas.Scale(k); using var paint = new SKPaint { IsAntialias = true, Color = SKColor.Parse(color) }; s.Canvas.DrawPath(p, paint); using var i = s.Snapshot(); using var d = i.Encode(SKEncodedImageFormat.Png, 100); return d.ToArray();
     }
 }
