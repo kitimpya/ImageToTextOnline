@@ -206,6 +206,8 @@ async function admin(req, res, p) {
   return json(res, 404, { error: 'Not found' });
 }
 const desk = new Map(fs.readdirSync(path.join(HERE, 'admin')).map(n => { const b = fs.readFileSync(path.join(HERE, 'admin', n)); return ['/admin' + (n === 'index.html' ? '' : '/' + n), { b, type: TYPES[path.extname(n)] || 'application/octet-stream', html: true, tag: '"' + crypto.createHash('sha1').update(b).digest('base64url').slice(0, 16) + '"' }]; }));
+// each script and style address changes with its content, so no browser or cache runs an old panel with a new page
+{ const d = desk.get('/admin'); d.b = Buffer.from(d.b.toString().replace(/\/admin\/(admin\.(?:js|css))/g, (m, n) => `${m}?v=${crypto.createHash('sha256').update(desk.get('/admin/' + n).b).digest('hex').slice(0, 8)}`)); d.tag = '"' + crypto.createHash('sha1').update(d.b).digest('base64url').slice(0, 16) + '"'; }
 
 export const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'), p = u.pathname.length > 1 ? u.pathname.replace(/\/+$/, '') : '/';
