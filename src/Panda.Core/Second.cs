@@ -48,7 +48,7 @@ public static class Second
             {
                 if (left-- == 0) break; string old = Core(w.Text); bool name = char.IsUpper(old[0]) && !old.All(char.IsUpper), small = old.All(char.IsLower);
                 // letters that look alike: when exactly one swap gives a real word, that is the word
-                if (small && old.Length >= 6 && Twins(old).Where(Real).Distinct().Take(2).ToList() is { Count: 1 } one) { w.Text = w.Text.Replace(old, one[0]); continue; }
+                if (small && old.Length >= 6 && Twins(old).Where(Real).Distinct().Take(2).ToList() is { Count: 1 } one && Near(old).Where(s => s != one[0] && TessBaseAPIIsValidWord(api, s) != 0).Take(1).ToList().Count == 0) { w.Text = w.Text.Replace(old, one[0]); continue; }
                 // the neighbours are shown too, because a word is easier to read in its sentence
                 double h = (w.B - w.Y) / k; bool Beside(Word q) => q != w && Math.Abs(q.CY - w.CY) < (w.B - w.Y) * .4 && Math.Abs(q.B - q.Y - w.B + w.Y) < (w.B - w.Y) * .5; var l = all.Where(q => Beside(q) && q.R <= w.X + (w.B - w.Y) * .3 && w.X - q.R < w.B - w.Y).MaxBy(q => q.R); var n = all.Where(q => Beside(q) && q.X >= w.R - (w.B - w.Y) * .3 && q.X - w.R < w.B - w.Y).MinBy(q => q.X);
                 int x = Math.Max(0, (int)((l ?? w).X / k - h * .2)), y = Math.Max(0, (int)(w.Y / k - h * .15)), x1 = Math.Min((int)im.Width, (int)((n ?? w).R / k + h * .2)), y1 = Math.Min((int)im.Height, (int)(w.B / k + h * .15)); if (x1 - x < 8 || y1 - y < 6) continue;
@@ -65,6 +65,8 @@ public static class Second
         }
     }
     static readonly (string, string)[] Alike = [("i", "l"), ("l", "i"), ("c", "e"), ("e", "c"), ("rn", "m"), ("m", "rn"), ("o", "c"), ("c", "o"), ("a", "o"), ("o", "a"), ("h", "b"), ("b", "h"), ("u", "n"), ("n", "u"), ("t", "l"), ("l", "t"), ("f", "t"), ("cl", "d"), ("vv", "w"), ("é", "e"), ("ó", "o"), ("á", "a"), ("í", "i")];
+    /// <summary>Every spelling with one other letter.</summary>
+    static IEnumerable<string> Near(string s) { for (int i = 0; i < s.Length; i++) for (char c = 'a'; c <= 'z'; c++) if (c != s[i]) yield return s[..i] + c + s[(i + 1)..]; }
     static IEnumerable<string> Twins(string s) { foreach (var (a, b) in Alike) for (int i = s.IndexOf(a, StringComparison.Ordinal); i >= 0; i = s.IndexOf(a, i + 1, StringComparison.Ordinal)) yield return s[..i] + b + s[(i + a.Length)..]; for (int i = 1; i < s.Length - 1; i++) if ("bcdfglmnprst".Contains(s[i]) && s[i] != s[i - 1] && s[i] != s[i + 1]) yield return s[..i] + s[i] + s[i..]; }
     static string Core(string s) => s.Trim('.', ',', ';', ':', '!', '?', '(', ')', '[', ']', '"', '\'', '“', '”', '‘', '’', '-', '_', '*', '/');
     static int Distance(string a, string b)
